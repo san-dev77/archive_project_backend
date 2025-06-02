@@ -8,6 +8,12 @@ router.get('/', agenceController.getAllAgences);
 // Route pour récupérer une agence par son ID
 router.get('/:id', agenceController.getAgenceById);
 
+// Route pour récupérer les documents requis pour un type de compte
+router.get('/compte/:compteId/documents', agenceController.getTypeCompteDocuments);
+
+// Route pour récupérer les détails d'une agence (clients, gestionnaires, comptes)
+router.get('/:id/details', agenceController.getAgenceDetails);
+
 // Route pour créer une nouvelle agence
 router.post('/', agenceController.createAgence);
 

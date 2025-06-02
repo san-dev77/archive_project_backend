@@ -42,6 +42,20 @@ exports.findById = async (req, res) => {
     }
 };
 
+// Récupérer un dossier et ses datas en fonction de l'id d'un client
+exports.findByClientId = async (req, res) => {
+    try {
+        const dossier = await Dossier.findByClientId(req.params.id);
+        if (!dossier) {
+            return res.status(404).json({ message: 'Dossier non trouvé' });
+        }
+        res.json(dossier);
+    } catch (error) {
+        console.error('Erreur lors de la récupération du dossier:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération du dossier' });
+    }
+};
+
 // Mettre à jour un dossier
 exports.update = async (req, res) => {
     try {
@@ -83,5 +97,39 @@ exports.search = async (req, res) => {
     } catch (error) {
         console.error('Erreur lors de la recherche des dossiers:', error);
         res.status(500).json({ message: 'Erreur lors de la recherche des dossiers' });
+    }
+};
+
+// Récupérer les dossiers par client
+exports.findByClient = async (req, res) => {
+    try {
+        const dossiers = await Dossier.findByClient(req.params.clientId);
+        res.json(dossiers);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des dossiers du client:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération des dossiers du client' });
+    }
+};
+
+// Récupérer les dossiers par type
+exports.findByType = async (req, res) => {
+    try {
+        const dossiers = await Dossier.findByType(req.params.typeId);
+        res.json(dossiers);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des dossiers par type:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération des dossiers par type' });
+    }
+};
+
+// Récupérer les dossiers par date de création
+exports.findByDateRange = async (req, res) => {
+    try {
+        const { startDate, endDate } = req.query;
+        const dossiers = await Dossier.findByDateRange(startDate, endDate);
+        res.json(dossiers);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des dossiers par date:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération des dossiers par date' });
     }
 };

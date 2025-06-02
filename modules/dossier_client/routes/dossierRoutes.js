@@ -5,7 +5,7 @@ const dossierController = require('../controllers/dossierController');
 // Routes pour la gestion des dossiers
 router.post('/', dossierController.create);
 router.get('/', dossierController.findAll);
-router.get('/:id', dossierController.findById);
+router.get('/:id', dossierController.findByClientId);
 router.put('/:id', dossierController.update);
 router.delete('/:id', dossierController.delete);
 router.get('/search', dossierController.search);

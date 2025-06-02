@@ -3,7 +3,6 @@ const pool = require('../../../db');
 class Metadata {
     // Créer une nouvelle metadata
     static async create(metadataData) {
-        console.log(metadataData);
 
         const { code_metadata, libelle, type_id, type_metadata, is_required, description } = metadataData;
         const query = `

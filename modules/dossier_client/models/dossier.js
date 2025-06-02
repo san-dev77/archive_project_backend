@@ -18,14 +18,14 @@ class Dossier {
             }
 
             // Insérer le dossier
-            const { code_dossier, type_id, description } = dossierData;
+            const { code_dossier, client_id, type_id, description } = dossierData;
             const dossierQuery = `
                 INSERT INTO dossier_client.dossier 
-                (code_dossier, type_id, description)
-                VALUES ($1, $2, $3)
+                (code_dossier, client_id, type_id, description)
+                VALUES ($1, $2, $3, $4)
                 RETURNING *
             `;
-            const dossierValues = [code_dossier, type_id, description];
+            const dossierValues = [code_dossier, client_id, type_id, description];
             const dossierResult = await client.query(dossierQuery, dossierValues);
             const dossier = dossierResult.rows[0];
 
@@ -73,7 +73,8 @@ class Dossier {
                 WHERE d.id = $1
                 GROUP BY 
                     d.id, 
-                    d.code_dossier, 
+                    d.code_dossier,
+                    d.client_id,
                     d.type_id, 
                     d.description, 
                     d.created_at, 
@@ -95,37 +96,108 @@ class Dossier {
     static async findAll() {
         const query = `
            SELECT 
-    d.*,
-    td.libelle as type_document_libelle,
-    COALESCE(
-        json_agg(
-            CASE 
-                WHEN dm.id IS NOT NULL THEN
-                    json_build_object(
-                        'metadata_id', dm.metadata_id,
-                        'valeur', dm.valeur,
-                        'libelle', m.libelle,
-                        'type_metadata', m.type_metadata
-                    )
-                ELSE NULL
-            END
-        ) FILTER (WHERE dm.id IS NOT NULL),
-        '[]'
-    ) as metadata
-FROM dossier_client.dossier d
-LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
-LEFT JOIN dossier_client.document_metadata dm ON d.id = dm.dossier_id
-LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
-GROUP BY 
-    d.id, 
-    d.code_dossier, 
-    d.type_id, 
-    d.description, 
-    d.created_at, 
-    td.libelle
-ORDER BY d.created_at DESC
+            d.id,
+            d.code_dossier,
+            d.description,
+            d.created_at,
+            td.libelle as type_document_libelle,
+            c.nom_complet_client,
+            c.type_client,
+            g.nom_complet as gestionnaire_nom,
+            g.fonction as gestionnaire_fonction,
+            a.code_agence,
+            a.nom_agence,
+            COALESCE(
+                json_agg(
+                    CASE 
+                        WHEN dm.id IS NOT NULL THEN
+                            json_build_object(
+                                'metadata_id', dm.metadata_id,
+                                'valeur', dm.valeur,
+                                'libelle', m.libelle,
+                                'type_metadata', m.type_metadata
+                            )
+                        ELSE NULL
+                    END
+                ) FILTER (WHERE dm.id IS NOT NULL),
+                '[]'
+            ) as metadata
+        FROM dossier_client.dossier d
+        LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
+        LEFT JOIN dossier_client.document_metadata dm ON d.id = dm.dossier_id
+        LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
+        LEFT JOIN dossier_client.client c ON d.client_id = c.id
+        LEFT JOIN dossier_client.gestionnaire g ON c.code_gestionnaire = g.id
+        LEFT JOIN dossier_client.agences a ON g.agence_id = a.id
+        GROUP BY 
+            d.id, 
+            d.code_dossier,
+            d.description, 
+            d.created_at, 
+            td.libelle,
+            c.nom_complet_client,
+            c.type_client,
+            g.nom_complet,
+            g.fonction,
+            a.code_agence,
+            a.nom_agence
+        ORDER BY d.created_at DESC
         `;
         const result = await pool.query(query);
+        return result.rows;
+    }
+    static async findByClientId(clientId) {
+        const query = `
+           SELECT 
+            d.id,
+            d.code_dossier,
+            d.description,
+            d.created_at,
+            td.libelle as type_document_libelle,
+            c.nom_complet_client,
+            c.type_client,
+            g.nom_complet as gestionnaire_nom,
+            g.fonction as gestionnaire_fonction,
+            a.code_agence,
+            a.nom_agence,
+            COALESCE(
+                json_agg(
+                    CASE 
+                        WHEN dm.id IS NOT NULL THEN
+                            json_build_object(
+                                'metadata_id', dm.metadata_id,
+                                'valeur', dm.valeur,
+                                'libelle', m.libelle,
+                                'type_metadata', m.type_metadata
+                            )
+                        ELSE NULL
+                    END
+                ) FILTER (WHERE dm.id IS NOT NULL),
+                '[]'
+            ) as metadata
+        FROM dossier_client.dossier d
+        LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
+        LEFT JOIN dossier_client.document_metadata dm ON d.id = dm.dossier_id
+        LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
+        LEFT JOIN dossier_client.client c ON d.client_id = c.id
+        LEFT JOIN dossier_client.gestionnaire g ON c.code_gestionnaire = g.id
+        LEFT JOIN dossier_client.agences a ON g.agence_id = a.id
+        WHERE d.client_id = $1
+        GROUP BY 
+            d.id, 
+            d.code_dossier,
+            d.description, 
+            d.created_at, 
+            td.libelle,
+            c.nom_complet_client,
+            c.type_client,
+            g.nom_complet,
+            g.fonction,
+            a.code_agence,
+            a.nom_agence
+        ORDER BY d.created_at DESC
+        `;
+        const result = await pool.query(query, [clientId]);
         return result.rows;
     }
 
@@ -163,16 +235,17 @@ ORDER BY d.created_at DESC
             await client.query('BEGIN');
 
             // Mettre à jour le dossier
-            const { code_dossier, type_id, description } = dossierData;
+            const { code_dossier, client_id, type_id, description } = dossierData;
             const dossierQuery = `
                 UPDATE dossier_client.dossier 
                 SET code_dossier = $1,
-                    type_id = $2,
-                    description = $3
-                WHERE id = $4
+                    client_id = $2,
+                    type_id = $3,
+                    description = $4
+                WHERE id = $5
                 RETURNING *
             `;
-            const dossierValues = [code_dossier, type_id, description, id];
+            const dossierValues = [code_dossier, client_id, type_id, description, id];
             const dossierResult = await client.query(dossierQuery, dossierValues);
             const dossier = dossierResult.rows[0];
 
@@ -258,16 +331,20 @@ ORDER BY d.created_at DESC
             paramCount++;
         }
 
-        if (criteria.type_id) {
-            query += ` AND d.type_id = $${paramCount}`;
-            values.push(criteria.type_id);
-            paramCount++;
+        if (criteria.client_id) {
+            query += ` AND d.client_id = $${paramCount}`;
+            values.push(criteria.client_id);
+            if (criteria.type_id) {
+                query += ` AND d.type_id = $${paramCount}`;
+                values.push(criteria.type_id);
+                paramCount++;
+            }
+
+            query += ' GROUP BY d.id, td.libelle ORDER BY d.created_at DESC';
+
+            const result = await pool.query(query, values);
+            return result.rows;
         }
-
-        query += ' GROUP BY d.id, td.libelle ORDER BY d.created_at DESC';
-
-        const result = await pool.query(query, values);
-        return result.rows;
     }
 }
 

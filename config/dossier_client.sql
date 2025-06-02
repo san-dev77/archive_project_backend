@@ -44,6 +44,8 @@ create table if not EXISTS dossier_client.metadata(
 CREATE TABLE IF NOT EXISTS dossier_client.dossier (
     id SERIAL PRIMARY KEY,
     code_dossier VARCHAR(50) UNIQUE NOT NULL,
+    
+    client_id INTEGER REFERENCES dossier_client.client(id),
     type_id INTEGER REFERENCES dossier_client.type_document(id),
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

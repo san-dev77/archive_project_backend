@@ -79,11 +79,50 @@ const searchAgences = async (req, res) => {
     }
 };
 
+// Récupérer les détails d'une agence (clients, gestionnaires, comptes)
+const getAgenceDetails = async (req, res) => {
+    try {
+        const agenceDetails = await agenceModel.getAgenceDetails(req.params.id);
+        if (!agenceDetails) {
+            return res.status(404).json({ message: 'Agence non trouvée' });
+        }
+        res.json(agenceDetails);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des détails de l\'agence:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération des détails de l\'agence' });
+    }
+};
+
+
+// Récupérer les documents requis pour un type de compte
+const getTypeCompteDocuments = async (req, res) => {
+    try {
+
+        const compteId = req.params.compteId;
+
+        if (!compteId) {
+            return res.status(400).json({ message: 'L\'identifiant du compte est requis' });
+        }
+
+        const documents = await agenceModel.getTypeCompteDocuments(compteId);
+        if (!documents || documents.length === 0) {
+            return res.status(404).json({ message: 'Aucun document trouvé pour ce compte' });
+        }
+
+        res.json(documents);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des documents du compte:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération des documents du compte' });
+    }
+};
+
 module.exports = {
     getAllAgences,
     getAgenceById,
     createAgence,
     updateAgence,
     deleteAgence,
-    searchAgences
+    searchAgences,
+    getAgenceDetails,
+    getTypeCompteDocuments,
 };
