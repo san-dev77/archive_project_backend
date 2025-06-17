@@ -3,14 +3,16 @@ const pool = require('../../../db');
 class TypeDocument {
     // Créer un nouveau type de document
     static async create(typeDocumentData) {
-        const { code_type_document, libelle, description } = typeDocumentData;
+        console.log(typeDocumentData);
+
+        const { code_type, libelle, description } = typeDocumentData;
         const query = `
             INSERT INTO dossier_client.type_document 
             (code_type_document, libelle, description)
             VALUES ($1, $2, $3)
             RETURNING *
         `;
-        const values = [code_type_document, libelle, description];
+        const values = [code_type, libelle, description];
         const result = await pool.query(query, values);
         return result.rows[0];
     }

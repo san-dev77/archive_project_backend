@@ -73,6 +73,76 @@ class TypeCompte {
         const result = await pool.query(query, [typeId]);
         return result.rows;
     }
+
+
+    static async findTypesComptesByAgenceId(id) {
+        const query = `
+        WITH client_info AS (
+            SELECT 
+                c.id as client_id,
+                c.code_client,
+                c.nom_complet_client,
+                c.code_gestionnaire
+            FROM dossier_client.client c
+            JOIN dossier_client.compte co ON c.id = co.client_id
+        ),
+        gestionnaire_info AS (
+            SELECT 
+                g.id as gestionnaire_id,
+                g.code_gestionnaire,
+                g.nom_complet as gestionnaire_nom,
+                g.agence_id
+            FROM dossier_client.gestionnaire g
+            JOIN client_info cli ON g.id = cli.code_gestionnaire
+        )
+        SELECT 
+            tc.id as type_compte_id,
+            tc.code_type,
+            tc.libelle as type_compte_libelle,
+            tc.description as type_compte_description,
+            json_agg(
+                DISTINCT jsonb_build_object(
+                    'document_id', td.id,
+                    'code_document', td.code_type_document,
+                    'libelle_document', td.libelle
+                )
+            ) as documents_requis,
+            json_agg(
+                DISTINCT jsonb_build_object(
+                    'client_id', c.client_id,
+                    'code_client', c.code_client,
+                    'nom_client', c.nom_complet_client,
+                    'comptes', (
+                        SELECT json_agg(
+                            jsonb_build_object(
+                                'compte_id', co.id,
+                                'numero_compte', co.numero_compte,
+                                'date_ouverture', co.date_ouverture,
+                                'statut', co.statut
+                            )
+                        )
+                        FROM dossier_client.compte co
+                        WHERE co.client_id = c.client_id
+                        AND co.type_compte_id = tc.id
+                    )
+                )
+            ) as clients
+        FROM dossier_client.type_compte tc
+        LEFT JOIN dossier_client.type_compte_document tcd ON tc.id = tcd.type_compte_id
+        LEFT JOIN dossier_client.type_document td ON tcd.type_document_id = td.id
+        LEFT JOIN dossier_client.compte co ON tc.id = co.type_compte_id
+        LEFT JOIN client_info c ON co.client_id = c.client_id
+        LEFT JOIN gestionnaire_info g ON c.code_gestionnaire = g.gestionnaire_id
+        WHERE g.agence_id = $1
+        GROUP BY tc.id, tc.code_type, tc.libelle, tc.description
+        ORDER BY tc.libelle;
+        `;
+
+        const result = await pool.query(query, [id]);
+        return result.rows;
+    }
+
+
 }
 
 // Classe pour gérer les comptes
@@ -237,6 +307,92 @@ class Compte {
         const result = await pool.query(query, [clientId]);
         return result.rows;
     }
+
+    // Récupérer la hiérarchie complète
+    static async getHierarchyByTypeCompteId(id) {
+        const query = `
+        WITH type_compte_info AS (
+            SELECT 
+                tc.id as type_compte_id,
+                tc.code_type,
+                tc.libelle as type_compte_libelle
+            FROM dossier_client.type_compte tc
+            WHERE tc.id = $1
+        ),
+        comptes_info AS (
+            SELECT 
+                co.id as compte_id,
+                co.client_id,
+                co.numero_compte,
+                co.date_ouverture,
+                co.statut,
+                tc.libelle as type_compte_libelle
+            FROM dossier_client.compte co
+            JOIN type_compte_info tci ON co.type_compte_id = tci.type_compte_id
+            LEFT JOIN dossier_client.type_compte tc ON co.type_compte_id = tc.id
+        ),
+        client_info AS (
+            SELECT 
+                c.id as client_id,
+                c.code_client,
+                c.nom_complet_client,
+                c.code_gestionnaire
+            FROM dossier_client.client c
+            JOIN comptes_info ci ON c.id = ci.client_id
+        ),
+        gestionnaire_info AS (
+            SELECT 
+                g.id as gestionnaire_id,
+                g.code_gestionnaire,
+                g.nom_complet as gestionnaire_nom,
+                g.agence_id
+            FROM dossier_client.gestionnaire g
+            JOIN client_info cli ON g.id = cli.code_gestionnaire
+        )
+        SELECT 
+            a.id as agence_id,
+            a.code_agence,
+            a.nom_agence,
+            json_agg(
+                DISTINCT jsonb_build_object(
+                    'gestionnaire_id', g.gestionnaire_id,
+                    'code_gestionnaire', g.code_gestionnaire,
+                    'nom_gestionnaire', g.gestionnaire_nom,
+                    'clients', (
+                        SELECT json_agg(
+                            jsonb_build_object(
+                                'client_id', c.client_id,
+                                'code_client', c.code_client,
+                                'nom_client', c.nom_complet_client,
+                                'comptes', (
+                                    SELECT json_agg(
+                                        jsonb_build_object(
+                                            'compte_id', co.compte_id,
+                                            'numero_compte', co.numero_compte,
+                                            'type_compte', co.type_compte_libelle,
+                                            'date_ouverture', co.date_ouverture,
+                                            'statut', co.statut
+                                        )
+                                    )
+                                    FROM comptes_info co
+                                    WHERE co.client_id = c.client_id
+                                )
+                            )
+                        )
+                        FROM client_info c
+                        WHERE c.code_gestionnaire = g.gestionnaire_id
+                    )
+                )
+            ) as gestionnaires
+        FROM dossier_client.agences a
+        JOIN gestionnaire_info g ON g.agence_id = a.id
+        GROUP BY a.id, a.code_agence, a.nom_agence
+        ORDER BY a.nom_agence;
+    `;
+
+        const result = await pool.query(query, [id]);
+        return result.rows;
+    };
 }
 
 module.exports = { TypeCompte, Compte };

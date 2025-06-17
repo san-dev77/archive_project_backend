@@ -3,6 +3,8 @@ const TypeDocument = require('../models/type_document');
 // Créer un nouveau type de document
 exports.create = async (req, res) => {
     try {
+        console.log(req.body);
+
         const typeDocument = await TypeDocument.create(req.body);
         res.status(201).json(typeDocument);
     } catch (error) {

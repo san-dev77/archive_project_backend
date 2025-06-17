@@ -165,3 +165,27 @@ exports.findByClient = async (req, res) => {
         res.status(500).json({ message: error.message });
     }
 };
+
+
+// Récupérer la hiérarchie complète
+exports.getHierarchy = async (req, res) => {
+    try {
+        const hierarchy = await Compte.getHierarchyByTypeCompteId(req.params.id);
+
+        res.status(200).json(hierarchy);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+
+// Récupérer les types de compte par agence
+exports.findTypesComptesByAgence = async (req, res) => {
+    try {
+        const typesComptes = await TypeCompte.findTypesComptesByAgenceId(req.params.agenceId);
+        res.status(200).json(typesComptes);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+

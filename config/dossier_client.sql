@@ -81,11 +81,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.gestionnaire (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Exemple de requête JSON pour tester l'API de création dans Postman
-/*
-POST http://localhost:3001/dossier_client/gestionnaire
-Content-Type: application/json
-*/
+
 -- Table des clients
 CREATE TABLE IF NOT EXISTS dossier_client.client (
     id SERIAL PRIMARY KEY,
@@ -123,16 +119,8 @@ CREATE TABLE IF NOT EXISTS dossier_client.compte (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Table des documents
-CREATE TABLE IF NOT EXISTS dossier_client.document (
-    id SERIAL PRIMARY KEY,
-    client_id INTEGER REFERENCES dossier_client.client(id),
-    type_document VARCHAR(50) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
 
-
--- Table de liaison entre agence et type de document
+-- Table de liaison entre un type de compte et type de document
 CREATE TABLE IF NOT EXISTS dossier_client.type_compte_document (
     id SERIAL PRIMARY KEY,
     type_compte_id INTEGER REFERENCES dossier_client.type_compte(id),
@@ -150,13 +138,12 @@ CREATE TABLE IF NOT EXISTS dossier_client.client_type_compte (
     UNIQUE(type_compte_id, type_client) -- Évite les doublons
 );
 
--- Table des opérations
--- CREATE TABLE IF NOT EXISTS dossier_client.operation (
---     id SERIAL PRIMARY KEY,
---     compte_id INTEGER REFERENCES dossier_client.compte(id),
---     type_operation VARCHAR(50) NOT NULL,
---     montant DECIMAL(15,2) NOT NULL,
---     date_operation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
---     description TEXT,
---     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
--- );
+-- Table pour stocker la relation entre dossier, pièce et fichier uploadé
+CREATE TABLE IF NOT EXISTS dossier_client.dossier_piece_file (
+    id SERIAL PRIMARY KEY,
+    dossier_id INTEGER REFERENCES dossier_client.dossier(id),
+    piece_id INTEGER REFERENCES dossier_client.pieces(id),
+    file_name VARCHAR(255) NOT NULL,
+   
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+);

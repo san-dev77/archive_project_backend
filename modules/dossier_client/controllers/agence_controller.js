@@ -97,6 +97,7 @@ const getAgenceDetails = async (req, res) => {
 // Récupérer les documents requis pour un type de compte
 const getTypeCompteDocuments = async (req, res) => {
     try {
+        console.log(req.params);
 
         const compteId = req.params.compteId;
 
@@ -116,6 +117,43 @@ const getTypeCompteDocuments = async (req, res) => {
     }
 };
 
+
+const getTypeCompteDocType = async (req, res) => {
+    try {
+        console.log(req.params);
+
+        const compteId = req.params.compteId;
+        const docType = await agenceModel.getTypeCompteDocType(compteId);
+        res.json(docType);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des types de documents du compte:', error);
+    }
+};
+
+const getTypePiecesLinked = async (req, res) => {
+    try {
+        console.log(req.params);
+
+        const compteId = req.params.compteId;
+        const pieces = await agenceModel.getTypePiecesLinked(compteId);
+        res.json(pieces);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des pièces liées au compte:', error);
+    }
+};
+
+const getDossierByClientId = async (req, res) => {
+    try {
+        console.log(req.params);
+
+        const clientId = req.params.clientId;
+        const dossier = await agenceModel.getDossierByClientId(clientId);
+        res.json(dossier);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des dossiers du client:', error);
+    }
+};
+
 module.exports = {
     getAllAgences,
     getAgenceById,
@@ -125,4 +163,7 @@ module.exports = {
     searchAgences,
     getAgenceDetails,
     getTypeCompteDocuments,
+    getTypeCompteDocType,
+    getTypePiecesLinked,
+    getDossierByClientId
 };

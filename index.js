@@ -1,5 +1,6 @@
 const express = require("express")
 const cors = require('cors')
+const path = require('path')
 
 const app = express()
 
@@ -18,24 +19,30 @@ const piecesRoutes = require('./modules/dossier_client/routes/piecesRoutest');
 const typeDocumentRoutes = require('./modules/dossier_client/routes/type_documentRoutes');
 const metadataRoutes = require('./modules/dossier_client/routes/metadataRoutes');
 const dossierRoutes = require('./modules/dossier_client/routes/dossierRoutes');
+const loginRoute = require('./modules/dossier_client/routes/login_route');
+const dossierClientUploadRoutes = require('./modules/dossier_client/routes/pieceUploaderRoutes');
 const typeCompteClientTypeRoutes = require('./modules/dossier_client/routes/type_client_typeCompteRoutes');
 const typeCompteDocTypeRoutes = require('./modules/dossier_client/routes/type_compte_doctypeRoutes');
+
 app.use(cors(corsOptions))
 app.use(express.json())
 
+// Servir les fichiers statiques du dossier uploads
+app.use('/modules/dossier_client/upload', express.static(path.join(__dirname, '/modules/dossier_client/upload')));
 
 app.use('/dossier_client/agence', agenceRoutes);
 app.use('/dossier_client/gestionnaire', gestionnaireRoutes);
 app.use('/dossier_client/client', clientRoutes);
+app.use('/dossier_client/login', loginRoute);
 app.use('/dossier_client/compte', compteRoutes);
 app.use('/dossier_client/pieces', piecesRoutes);
 app.use('/dossier_client/type_document', typeDocumentRoutes);
 app.use('/dossier_client/metadata', metadataRoutes);
+app.use('/dossier_client/upload', dossierClientUploadRoutes);
 app.use('/dossier_client/type_client_type_compte', typeCompteClientTypeRoutes);
 app.use('/dossier_client/type_compte_doctype', typeCompteDocTypeRoutes);
 app.use('/dossier_client/dossiers', dossierRoutes);
 
 app.listen(3001, () => {
     console.log("serveur lancé au port 3001");
-
 })
