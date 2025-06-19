@@ -14,12 +14,15 @@ const corsOptions = {
 const agenceRoutes = require('./modules/dossier_client/routes/agences_routes');
 const gestionnaireRoutes = require('./modules/dossier_client/routes/gestionnaire_routes');
 const clientRoutes = require('./modules/dossier_client/routes/client_routes');
+//new client table
+const clientsRoutes = require('./modules/dossier_client/routes/clients_routes');
 const compteRoutes = require('./modules/dossier_client/routes/compte_routes');
 const piecesRoutes = require('./modules/dossier_client/routes/piecesRoutest');
 const typeDocumentRoutes = require('./modules/dossier_client/routes/type_documentRoutes');
 const metadataRoutes = require('./modules/dossier_client/routes/metadataRoutes');
 const dossierRoutes = require('./modules/dossier_client/routes/dossierRoutes');
 const loginRoute = require('./modules/dossier_client/routes/login_route');
+const structureRoute = require('./modules/dossier_client/routes/structure_routes');
 const dossierClientUploadRoutes = require('./modules/dossier_client/routes/pieceUploaderRoutes');
 const typeCompteClientTypeRoutes = require('./modules/dossier_client/routes/type_client_typeCompteRoutes');
 const typeCompteDocTypeRoutes = require('./modules/dossier_client/routes/type_compte_doctypeRoutes');
@@ -33,11 +36,14 @@ app.use('/modules/dossier_client/upload', express.static(path.join(__dirname, '/
 app.use('/dossier_client/agence', agenceRoutes);
 app.use('/dossier_client/gestionnaire', gestionnaireRoutes);
 app.use('/dossier_client/client', clientRoutes);
+//new client table
+app.use('/dossier_client/clients', clientsRoutes);
 app.use('/dossier_client/login', loginRoute);
 app.use('/dossier_client/compte', compteRoutes);
 app.use('/dossier_client/pieces', piecesRoutes);
 app.use('/dossier_client/type_document', typeDocumentRoutes);
 app.use('/dossier_client/metadata', metadataRoutes);
+app.use('/dossier_client/structures', structureRoute);
 app.use('/dossier_client/upload', dossierClientUploadRoutes);
 app.use('/dossier_client/type_client_type_compte', typeCompteClientTypeRoutes);
 app.use('/dossier_client/type_compte_doctype', typeCompteDocTypeRoutes);

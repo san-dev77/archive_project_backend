@@ -1,4 +1,4 @@
-const Gestionnaire = require('../models/gestionnaire');
+const { Gestionnaire, Gestionnaires } = require('../models/gestionnaire');
 
 // Créer un nouveau gestionnaire
 exports.create = async (req, res) => {
@@ -78,3 +78,103 @@ exports.findByAgence = async (req, res) => {
         res.status(500).json({ message: error.message });
     }
 };
+
+//--------------------------------------------------------------------------
+// Créer un nouveau gestionnaire
+exports.create_new = async (req, res) => {
+    try {
+        const gestionnaire = await Gestionnaires.create(req.body);
+        res.status(201).json({
+            success: true,
+            data: gestionnaire
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
+// Récupérer tous les gestionnaires
+exports.getAll_new = async (req, res) => {
+    try {
+        const gestionnaires = await Gestionnaires.findAllNew();
+        res.status(200).json({
+            success: true,
+            data: gestionnaires
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
+// Récupérer un gestionnaire par son ID
+exports.getById_new = async (req, res) => {
+    try {
+        const gestionnaire = await Gestionnaires.findById(req.params.id);
+        if (!gestionnaire) {
+            return res.status(404).json({
+                success: false,
+                error: 'Gestionnaire non trouvé'
+            });
+        }
+        res.status(200).json({
+            success: true,
+            data: gestionnaire
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
+// Mettre à jour un gestionnaire
+exports.update_new = async (req, res) => {
+    try {
+        const gestionnaire = await Gestionnaires.update(req.params.id, req.body);
+        if (!gestionnaire) {
+            return res.status(404).json({
+                success: false,
+                error: 'Gestionnaire non trouvé'
+            });
+        }
+        res.status(200).json({
+            success: true,
+            data: gestionnaire
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
+// Supprimer un gestionnaire
+exports.delete_new = async (req, res) => {
+    try {
+        const gestionnaire = await Gestionnaires.delete(req.params.id);
+        if (!gestionnaire) {
+            return res.status(404).json({
+                success: false,
+                error: 'Gestionnaire non trouvé'
+            });
+        }
+        res.status(200).json({
+            success: true,
+            data: gestionnaire
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+

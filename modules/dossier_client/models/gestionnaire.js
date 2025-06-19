@@ -120,4 +120,115 @@ class Gestionnaire {
     }
 }
 
-module.exports = Gestionnaire;
+
+
+class Gestionnaires {
+    // Créer un nouveau gestionnaire
+    static async create(gestionnaireData) {
+        const {
+            code_gestionnaire,
+            nom_complet,
+            sexe,
+            adresse,
+            telephone,
+            email,
+            fonction,
+            structure_id
+        } = gestionnaireData;
+
+        const query = `
+            INSERT INTO dossier_client.gestionnaires 
+            (code_gestionnaire, nom_complet, sexe, adresse, telephone, email, fonction, structure_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            RETURNING *
+        `;
+        const values = [
+            code_gestionnaire,
+            nom_complet,
+            sexe,
+            adresse,
+            telephone,
+            email,
+            fonction,
+            structure_id
+        ];
+        const result = await pool.query(query, values);
+        return result.rows[0];
+    }
+
+    // Récupérer tous les gestionnaires
+    static async findAllNew() {
+        const query = `
+            SELECT g.*, s.nom_structure
+            FROM dossier_client.gestionnaires g
+            LEFT JOIN dossier_client.structures s ON g.structure_id = s.id
+            ORDER BY g.created_at DESC
+        `;
+        const result = await pool.query(query);
+        return result.rows;
+    }
+
+    // Récupérer un gestionnaire par son ID
+    static async findById(id) {
+        const query = `
+            SELECT g.*, s.nom_structure
+            FROM dossier_client.gestionnaires g
+            LEFT JOIN dossier_client.structures s ON g.structure_id = s.id
+            WHERE g.id = $1
+        `;
+        const result = await pool.query(query, [id]);
+        return result.rows[0];
+    }
+
+    // Mettre à jour un gestionnaire
+    static async update(id, gestionnaireData) {
+        const {
+            code_gestionnaire,
+            nom_complet,
+            sexe,
+            adresse,
+            telephone,
+            email,
+            fonction,
+            structure_id
+        } = gestionnaireData;
+
+        const query = `
+            UPDATE dossier_client.gestionnaires 
+            SET code_gestionnaire = $1,
+                nom_complet = $2,
+                sexe = $3,
+                adresse = $4,
+                telephone = $5,
+                email = $6,
+                fonction = $7,
+                structure_id = $8
+            WHERE id = $9
+            RETURNING *
+        `;
+        const values = [
+            code_gestionnaire,
+            nom_complet,
+            sexe,
+            adresse,
+            telephone,
+            email,
+            fonction,
+            structure_id,
+            id
+        ];
+        const result = await pool.query(query, values);
+        return result.rows[0];
+    }
+
+    // Supprimer un gestionnaire
+    static async delete(id) {
+        const query = 'DELETE FROM dossier_client.gestionnaires WHERE id = $1 RETURNING *';
+        const result = await pool.query(query, [id]);
+        return result.rows[0];
+    }
+}
+
+
+
+module.exports = { Gestionnaire, Gestionnaires };
