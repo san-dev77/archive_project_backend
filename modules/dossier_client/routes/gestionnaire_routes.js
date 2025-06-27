@@ -5,6 +5,8 @@ const gestionnaireController = require('../controllers/gestionnaire_controller')
 // Route pour créer un nouveau gestionnaire
 router.post('/', gestionnaireController.create);
 
+
+
 // Route pour récupérer tous les gestionnaires
 router.get('/', gestionnaireController.findAll);
 
@@ -23,6 +25,9 @@ router.delete('/new/:id', gestionnaireController.delete_new);
 
 // Route pour récupérer un gestionnaire par son ID
 router.get('/:id', gestionnaireController.findById);
+// obtenir les clients et leur comptes par id gestionnaire ps: t'en fais pas on retourne juste 
+// le nombre de compte par type
+router.get('/client_compte/:id', gestionnaireController.getClientsComptesByGestionnaireId);
 
 // Route pour mettre à jour un gestionnaire
 router.put('/:id', gestionnaireController.update);

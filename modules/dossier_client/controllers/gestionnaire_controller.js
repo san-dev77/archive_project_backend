@@ -176,5 +176,26 @@ exports.delete_new = async (req, res) => {
             error: error.message
         });
     }
+
+
 };
+
+
+// Contrôleur pour la méthode getClientsComptesByGestionnaireId de Gestionnaires
+exports.getClientsComptesByGestionnaireId = async (req, res) => {
+    try {
+        const gestionnaireId = req.params.id;
+        const clients = await Gestionnaires.getClientsComptesByGestionnaireId(gestionnaireId);
+        res.status(200).json({
+            success: true,
+            data: clients
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
 

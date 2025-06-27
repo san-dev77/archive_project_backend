@@ -9,6 +9,7 @@ router.get('/type/:type', structureController.getStructuresByType);
 router.get('/children/:parentId', structureController.getChildStructures);
 router.get('/struct/:structureId', structureController.getGestionnairesByAgence);
 router.get('/:id', structureController.getStructureById);
+router.get('/details/:id', structureController.getGestionnairesClientsComptesByStructureId);
 router.post('/', structureController.createStructure);
 router.put('/:id', structureController.updateStructure);
 router.delete('/:id', structureController.deleteStructure);

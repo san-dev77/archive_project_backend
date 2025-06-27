@@ -13,12 +13,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.structures (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO dossier_client.structures (code_structure, nom_structure, type_structure, description, adresse, parent_id) VALUES
-('STR001', 'Direction Générale', 'DIRECTION', 'Direction principale de l''entreprise', '123 Avenue des Champs-Élysées, Paris', NULL),
-('STR002', 'Service Commercial', 'SERVICE', 'Service dédié aux ventes et au marketing', '456 Rue du Commerce, Paris', 1),
-('STR003', 'Agence Paris Centre', 'AGENCE', 'Agence principale de Paris', '789 Boulevard Haussmann, Paris', 1),
-('STR004', 'Service Financier', 'SERVICE', 'Service de gestion financière', '321 Rue de la Finance, Paris', 1),
-('STR005', 'Agence Paris Sud', 'AGENCE', 'Agence secondaire de Paris', '654 Avenue du Sud, Paris', 1);
 
 
 -- new Table des clients
@@ -54,12 +48,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.gestionnaires (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO dossier_client.gestionnaires (code_gestionnaire, nom_complet, sexe, adresse, telephone, email, fonction, structure_id) VALUES
-('GEST001', 'Jean Dupont', 'M', '123 Rue de Paris', '0123456789', 'jean.dupont@email.com', 'Gestionnaire Senior', 1),
-('GEST002', 'Marie Martin', 'F', '456 Avenue des Lilas', '0987654321', 'marie.martin@email.com', 'Gestionnaire Junior', 1),
-('GEST003', 'Pierre Durand', 'M', '789 Boulevard Central', '0612345678', 'pierre.durand@email.com', 'Gestionnaire Principal', 2),
-('GEST004', 'Sophie Bernard', 'F', '321 Rue des Roses', '0789456123', 'sophie.bernard@email.com', 'Gestionnaire Adjoint', 2),
-('GEST005', 'Lucas Petit', 'M', '654 Avenue du Commerce', '0654789123', 'lucas.petit@email.com', 'Gestionnaire Expert', 3);
 
 
 CREATE table if not EXISTS dossier_client.pieces(
@@ -72,7 +60,14 @@ CREATE table if not EXISTS dossier_client.pieces(
 
 
 -- New tables for pieces that can expire so create metadata form first
-create table if not exists expire_pieces
+create table if not exists piece_meta(
+    id SERIAL primary key,
+    nom_meta VARCHAR(100) not null,
+    type_meta VARCHAR(100) not null,
+    piece_id INTEGER REFERENCES dossier_client.pieces(id),
+    description text,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
 
 create table if not EXISTS dossier_client.type_document(
@@ -100,7 +95,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.dossier (
     id SERIAL PRIMARY KEY,
     code_dossier VARCHAR(50) UNIQUE NOT NULL,
     
-    client_id INTEGER REFERENCES dossier_client.client(id),
+    client_id INTEGER REFERENCES dossier_client.clients(id),
     type_id INTEGER REFERENCES dossier_client.type_document(id),
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -168,7 +163,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.compte (
     id SERIAL PRIMARY KEY,
     numero_compte VARCHAR(50) UNIQUE NOT NULL,
     type_compte_id INTEGER REFERENCES dossier_client.type_compte(id),
-    client_id INTEGER REFERENCES dossier_client.client(id),
+    client_id INTEGER REFERENCES dossier_client.clients(id),
     date_ouverture VARCHAR(255) NOT NULL,
     statut VARCHAR(20) DEFAULT 'ACTIF',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

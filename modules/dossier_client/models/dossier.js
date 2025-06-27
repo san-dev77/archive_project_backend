@@ -3,7 +3,7 @@ const pool = require('../../../db');
 class Dossier {
     // Créer un nouveau dossier avec ses metadata
     static async create(dossierData) {
-        console.log(dossierData);
+
 
         const client = await pool.connect();
         try {
@@ -101,46 +101,91 @@ class Dossier {
             d.description,
             d.created_at,
             td.libelle as type_document_libelle,
+
+            -- Infos client
+            c.id as client_id,
             c.nom_complet_client,
             c.type_client,
+            c.date_naissance,
+            c.lieu_naissance,
+            c.sexe as client_sexe,
+            c.adresse as client_adresse,
+            c.telephone as client_telephone,
+            c.email as client_email,
+            c.profession,
+            s_c.id as client_structure_id,
+            s_c.nom_structure as client_structure_nom,
+            s_c.type_structure as client_structure_type,
+
+            -- Infos gestionnaire
+            g.id as gestionnaire_id,
             g.nom_complet as gestionnaire_nom,
             g.fonction as gestionnaire_fonction,
-            a.code_agence,
-            a.nom_agence,
-            COALESCE(
-                json_agg(
-                    CASE 
-                        WHEN dm.id IS NOT NULL THEN
-                            json_build_object(
-                                'metadata_id', dm.metadata_id,
-                                'valeur', dm.valeur,
-                                'libelle', m.libelle,
-                                'type_metadata', m.type_metadata
-                            )
-                        ELSE NULL
-                    END
-                ) FILTER (WHERE dm.id IS NOT NULL),
-                '[]'
-            ) as metadata
+            g.sexe as gestionnaire_sexe,
+            g.adresse as gestionnaire_adresse,
+            g.telephone as gestionnaire_telephone,
+            g.email as gestionnaire_email,
+            s_g.id as gestionnaire_structure_id,
+            s_g.nom_structure as gestionnaire_structure_nom,
+            s_g.type_structure as gestionnaire_structure_type,
+
+            -- Comptes du client (agrégés)
+            COALESCE(comptes_agg.comptes, '[]') as comptes,
+            COALESCE(comptes_agg.nombre_comptes_par_type, '{}') as nombre_comptes_par_type,
+
+            -- Metadata (agrégées)
+            COALESCE(metadata_agg.metadata, '[]') as metadata
+
         FROM dossier_client.dossier d
         LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
-        LEFT JOIN dossier_client.document_metadata dm ON d.id = dm.dossier_id
-        LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
-        LEFT JOIN dossier_client.client c ON d.client_id = c.id
-        LEFT JOIN dossier_client.gestionnaire g ON c.code_gestionnaire = g.id
-        LEFT JOIN dossier_client.agences a ON g.agence_id = a.id
-        GROUP BY 
-            d.id, 
-            d.code_dossier,
-            d.description, 
-            d.created_at, 
-            td.libelle,
-            c.nom_complet_client,
-            c.type_client,
-            g.nom_complet,
-            g.fonction,
-            a.code_agence,
-            a.nom_agence
+        LEFT JOIN dossier_client.clients c ON d.client_id = c.id
+        LEFT JOIN dossier_client.structures s_c ON c.structure_id = s_c.id
+        LEFT JOIN dossier_client.gestionnaires g ON c.gestionnaire_id = g.id
+        LEFT JOIN dossier_client.structures s_g ON g.structure_id = s_g.id
+
+        -- Sous-requête pour les comptes et le nombre de comptes par type
+        LEFT JOIN (
+            SELECT 
+                cp.client_id,
+                json_agg(
+                    json_build_object(
+                        'id', cp.id,
+                        'numero_compte', cp.numero_compte,
+                        'type', json_build_object(
+                            'id', tc.id,
+                            'libelle', tc.libelle,
+                            'code', tc.code_type
+                        )
+                    )
+                ) as comptes,
+                json_object_agg(tc.libelle, compte_count) as nombre_comptes_par_type
+            FROM dossier_client.compte cp
+            LEFT JOIN dossier_client.type_compte tc ON cp.type_compte_id = tc.id
+            LEFT JOIN (
+                SELECT client_id, type_compte_id, COUNT(*) as compte_count
+                FROM dossier_client.compte
+                GROUP BY client_id, type_compte_id
+            ) compte_stats ON compte_stats.client_id = cp.client_id AND compte_stats.type_compte_id = cp.type_compte_id
+            GROUP BY cp.client_id
+        ) comptes_agg ON comptes_agg.client_id = c.id
+
+        -- Sous-requête pour les metadata
+        LEFT JOIN (
+            SELECT 
+                dm.dossier_id,
+                json_agg(
+                    json_build_object(
+                        'metadata_id', dm.metadata_id,
+                        'valeur', dm.valeur,
+                        'libelle', m.libelle,
+                        'type_metadata', m.type_metadata
+                    )
+                ) as metadata
+            FROM dossier_client.document_metadata dm
+            LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
+            GROUP BY dm.dossier_id
+        ) metadata_agg ON metadata_agg.dossier_id = d.id
+
         ORDER BY d.created_at DESC
         `;
         const result = await pool.query(query);

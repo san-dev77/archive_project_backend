@@ -172,6 +172,8 @@ class Client {
         const result = await pool.query(query, [gestionnaireId]);
         return result.rows;
     }
+
+
 }
 
 module.exports = Client;

@@ -227,6 +227,82 @@ class Gestionnaires {
         const result = await pool.query(query, [id]);
         return result.rows[0];
     }
+
+    // Récupérer les clients d'un gestionnaire, leur nombre de comptes, et le nombre de comptes par type
+    static async getClientsComptesByGestionnaireId(gestionnaireId) {
+        const query = `
+            SELECT 
+                c.id AS client_id,
+                c.code_client,
+                c.nom_complet_client,
+                c.date_naissance,
+                c.lieu_naissance,
+                c.sexe AS client_sexe,
+                c.adresse AS client_adresse,
+                c.telephone AS client_telephone,
+                c.email AS client_email,
+                c.profession,
+                c.type_client,
+                compte.id AS compte_id,
+                compte.numero_compte,
+                tc.id AS type_compte_id,
+                tc.libelle AS type_compte_libelle,
+                tc.code_type AS type_compte_code
+            FROM dossier_client.clients c
+            LEFT JOIN dossier_client.compte compte ON compte.client_id = c.id
+            LEFT JOIN dossier_client.type_compte tc ON compte.type_compte_id = tc.id
+            WHERE c.gestionnaire_id = $1
+            ORDER BY c.id
+        `;
+        const result = await pool.query(query, [gestionnaireId]);
+
+        // Organiser les résultats en structure imbriquée
+        const clientsMap = {};
+        for (const row of result.rows) {
+            if (!row.client_id) continue;
+            if (!clientsMap[row.client_id]) {
+                clientsMap[row.client_id] = {
+                    id: row.client_id,
+                    code_client: row.code_client,
+                    nom_complet: row.nom_complet_client,
+                    date_naissance: row.date_naissance,
+                    lieu_naissance: row.lieu_naissance,
+                    sexe: row.client_sexe,
+                    adresse: row.client_adresse,
+                    telephone: row.client_telephone,
+                    email: row.client_email,
+                    profession: row.profession,
+                    type_client: row.type_client,
+                    comptes: [],
+                    nombre_comptes_par_type: {}
+                };
+            }
+            if (row.compte_id) {
+                const compteType = row.type_compte_libelle || 'Inconnu';
+                clientsMap[row.client_id].comptes.push({
+                    id: row.compte_id,
+                    numero_compte: row.numero_compte,
+                    type: {
+                        code: row.type_compte_code,
+                        libelle: compteType
+                    }
+                });
+                // Comptage par type
+                if (!clientsMap[row.client_id].nombre_comptes_par_type[compteType]) {
+                    clientsMap[row.client_id].nombre_comptes_par_type[compteType] = 0;
+                }
+                clientsMap[row.client_id].nombre_comptes_par_type[compteType]++;
+            }
+        }
+
+        // Convertir en tableau et organiser les clients et comptes
+        const clients = Object.values(clientsMap).map(c => {
+            c.nombre_comptes = c.comptes.length;
+            return c;
+        });
+
+        return clients;
+    }
 }
 
 

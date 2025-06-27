@@ -176,3 +176,21 @@ exports.getAllGestionnairesWithStructure = async (req, res) => {
         });
     }
 };
+
+
+// Récupérer les gestionnaires, clients et comptes par structure
+exports.getGestionnairesClientsComptesByStructureId = async (req, res) => {
+    try {
+        const structureId = req.params.id;
+        const data = await Structure.getGestionnairesClientsComptesByStructureId(structureId);
+        res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
