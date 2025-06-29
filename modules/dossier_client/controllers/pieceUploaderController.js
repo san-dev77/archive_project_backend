@@ -1,6 +1,8 @@
 const pieceUploaderModel = require('../models/pieceUploader');
 
 const handleUpload = async (data) => {
+    console.log(data);
+
     try {
         const { file, piece_id, dossier_id, file_name } = data;
 

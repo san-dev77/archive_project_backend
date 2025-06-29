@@ -133,3 +133,18 @@ exports.findByDateRange = async (req, res) => {
         res.status(500).json({ message: 'Erreur lors de la récupération des dossiers par date' });
     }
 };
+
+// Récupérer les pièces liées à un type de document
+exports.getPiecesByTypeDocument = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!id) {
+            return res.status(400).json({ message: 'typeDocumentId manquant' });
+        }
+        const pieces = await Dossier.getPiecesByTypeDocument(id);
+        res.json(pieces);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des pièces par type de document:', error);
+        res.status(500).json({ message: 'Erreur lors de la récupération des pièces par type de document' });
+    }
+};

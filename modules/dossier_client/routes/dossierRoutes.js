@@ -6,6 +6,8 @@ const dossierController = require('../controllers/dossierController');
 router.post('/', dossierController.create);
 router.get('/', dossierController.findAll);
 router.get('/:id', dossierController.findByClientId);
+router.get('/linked_pieces/:id', dossierController.getPiecesByTypeDocument);
+
 router.put('/:id', dossierController.update);
 router.delete('/:id', dossierController.delete);
 router.get('/search', dossierController.search);

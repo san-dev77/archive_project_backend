@@ -101,8 +101,8 @@ class Dossier {
             d.description,
             d.created_at,
             td.libelle as type_document_libelle,
+            td.id as type_document_id,
 
-            -- Infos client
             c.id as client_id,
             c.nom_complet_client,
             c.type_client,
@@ -117,7 +117,6 @@ class Dossier {
             s_c.nom_structure as client_structure_nom,
             s_c.type_structure as client_structure_type,
 
-            -- Infos gestionnaire
             g.id as gestionnaire_id,
             g.nom_complet as gestionnaire_nom,
             g.fonction as gestionnaire_fonction,
@@ -169,7 +168,6 @@ class Dossier {
             GROUP BY cp.client_id
         ) comptes_agg ON comptes_agg.client_id = c.id
 
-        -- Sous-requête pour les metadata
         LEFT JOIN (
             SELECT 
                 dm.dossier_id,
@@ -199,6 +197,7 @@ class Dossier {
             d.description,
             d.created_at,
             td.libelle as type_document_libelle,
+            td.id as type_document_id,
             c.nom_complet_client,
             c.type_client,
             g.nom_complet as gestionnaire_nom,
@@ -234,6 +233,7 @@ class Dossier {
             d.description, 
             d.created_at, 
             td.libelle,
+            td.id,
             c.nom_complet_client,
             c.type_client,
             g.nom_complet,
@@ -390,6 +390,25 @@ class Dossier {
             const result = await pool.query(query, values);
             return result.rows;
         }
+    }
+
+    // Méthode pour obtenir les pièces liées à un type de document
+    static async getPiecesByTypeDocument(typeDocumentId) {
+        const query = `
+            SELECT 
+                p.id, 
+                p.code_piece, 
+                p.libelle, 
+                p.description, 
+                p.created_at
+            FROM dossier_client.pieces p
+            INNER JOIN dossier_client.linked_piece lp ON lp.piece_id = p.id
+            WHERE lp.type_id = $1
+            ORDER BY p.libelle ASC
+        `;
+        const values = [typeDocumentId];
+        const result = await pool.query(query, values);
+        return result.rows;
     }
 }
 

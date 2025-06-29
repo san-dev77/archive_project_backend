@@ -64,6 +64,8 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             });
         }
 
+        console.log("routes", req.body);
+
         const { piece_id, dossier_id, file_name } = req.body;
 
         if (!piece_id || !dossier_id || !file_name) {
