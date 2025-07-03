@@ -82,8 +82,9 @@ class TypeCompte {
                 c.id as client_id,
                 c.code_client,
                 c.nom_complet_client,
-                c.code_gestionnaire
-            FROM dossier_client.client c
+                c.gestionnaire_id,
+                c.structure_id
+            FROM dossier_client.clients c
             JOIN dossier_client.compte co ON c.id = co.client_id
         ),
         gestionnaire_info AS (
@@ -91,9 +92,16 @@ class TypeCompte {
                 g.id as gestionnaire_id,
                 g.code_gestionnaire,
                 g.nom_complet as gestionnaire_nom,
-                g.agence_id
-            FROM dossier_client.gestionnaire g
-            JOIN client_info cli ON g.id = cli.code_gestionnaire
+                g.structure_id
+            FROM dossier_client.gestionnaires g
+            JOIN client_info cli ON g.id = cli.gestionnaire_id
+        ),
+        structure_info AS (
+            SELECT 
+                s.id as structure_id,
+                s.code_structure,
+                s.nom_structure
+            FROM dossier_client.structures s
         )
         SELECT 
             tc.id as type_compte_id,
@@ -132,8 +140,9 @@ class TypeCompte {
         LEFT JOIN dossier_client.type_document td ON tcd.type_document_id = td.id
         LEFT JOIN dossier_client.compte co ON tc.id = co.type_compte_id
         LEFT JOIN client_info c ON co.client_id = c.client_id
-        LEFT JOIN gestionnaire_info g ON c.code_gestionnaire = g.gestionnaire_id
-        WHERE g.agence_id = $1
+        LEFT JOIN gestionnaire_info g ON c.gestionnaire_id = g.gestionnaire_id
+        LEFT JOIN structure_info s ON c.structure_id = s.structure_id
+        WHERE s.structure_id = $1
         GROUP BY tc.id, tc.code_type, tc.libelle, tc.description
         ORDER BY tc.libelle;
         `;
@@ -391,6 +400,7 @@ class Compte {
     `;
 
         const result = await pool.query(query, [id]);
+        console.log(result.rows);
         return result.rows;
     };
 }

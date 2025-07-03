@@ -18,14 +18,15 @@ class Dossier {
             }
 
             // Insérer le dossier
-            const { code_dossier, client_id, type_id, description } = dossierData;
+            console.log(dossierData);
+            const { code_dossier, compte_id, type_id, description } = dossierData;
             const dossierQuery = `
                 INSERT INTO dossier_client.dossier 
-                (code_dossier, client_id, type_id, description)
+                (code_dossier, compte_id, type_id, description)
                 VALUES ($1, $2, $3, $4)
                 RETURNING *
             `;
-            const dossierValues = [code_dossier, client_id, type_id, description];
+            const dossierValues = [code_dossier, compte_id, type_id, description];
             const dossierResult = await client.query(dossierQuery, dossierValues);
             const dossier = dossierResult.rows[0];
 
@@ -74,7 +75,7 @@ class Dossier {
                 GROUP BY 
                     d.id, 
                     d.code_dossier,
-                    d.client_id,
+                    d.compte_id,
                     d.type_id, 
                     d.description, 
                     d.created_at, 
@@ -96,12 +97,11 @@ class Dossier {
     static async findAll() {
         const query = `
            SELECT 
-            d.id,
-            d.code_dossier,
-            d.description,
-            d.created_at,
-            td.libelle as type_document_libelle,
-            td.id as type_document_id,
+            cp.id as compte_id,
+            cp.numero_compte,
+            tc.id as type_compte_id,
+            tc.libelle as type_compte_libelle,
+            tc.code_type as type_compte_code,
 
             c.id as client_id,
             c.nom_complet_client,
@@ -128,63 +128,61 @@ class Dossier {
             s_g.nom_structure as gestionnaire_structure_nom,
             s_g.type_structure as gestionnaire_structure_type,
 
-            -- Comptes du client (agrégés)
-            COALESCE(comptes_agg.comptes, '[]') as comptes,
-            COALESCE(comptes_agg.nombre_comptes_par_type, '{}') as nombre_comptes_par_type,
+            COALESCE(dossiers_agg.dossiers, '[]') as dossiers
 
-            -- Metadata (agrégées)
-            COALESCE(metadata_agg.metadata, '[]') as metadata
-
-        FROM dossier_client.dossier d
-        LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
-        LEFT JOIN dossier_client.clients c ON d.client_id = c.id
+        FROM dossier_client.compte cp
+        LEFT JOIN dossier_client.type_compte tc ON cp.type_compte_id = tc.id
+        LEFT JOIN dossier_client.clients c ON cp.client_id = c.id
         LEFT JOIN dossier_client.structures s_c ON c.structure_id = s_c.id
         LEFT JOIN dossier_client.gestionnaires g ON c.gestionnaire_id = g.id
         LEFT JOIN dossier_client.structures s_g ON g.structure_id = s_g.id
-
-        -- Sous-requête pour les comptes et le nombre de comptes par type
         LEFT JOIN (
             SELECT 
-                cp.client_id,
+                d.compte_id,
                 json_agg(
                     json_build_object(
-                        'id', cp.id,
-                        'numero_compte', cp.numero_compte,
-                        'type', json_build_object(
-                            'id', tc.id,
-                            'libelle', tc.libelle,
-                            'code', tc.code_type
-                        )
+                        'type_document', json_build_object(
+                            'id', td.id,
+                            'libelle', td.libelle,
+                            'code_type_document', td.code_type_document
+                        ),
+                        'compte', json_build_object(
+                            'id', cp.id,
+                            'numero_compte', cp.numero_compte,
+                            'type_compte_id', tc.id,
+                            'type_compte_libelle', tc.libelle,
+                            'type_compte_code', tc.code_type
+                        ),
+                        'dossier_id', d.id,
+                        'code_dossier', d.code_dossier,
+                        'description', d.description,
+                        'created_at', d.created_at,
+                        'metadata', COALESCE(metadata_agg.metadata, '[]')
                     )
-                ) as comptes,
-                json_object_agg(tc.libelle, compte_count) as nombre_comptes_par_type
-            FROM dossier_client.compte cp
+                ) as dossiers
+            FROM dossier_client.dossier d
+            LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
+            LEFT JOIN dossier_client.compte cp ON d.compte_id = cp.id
             LEFT JOIN dossier_client.type_compte tc ON cp.type_compte_id = tc.id
             LEFT JOIN (
-                SELECT client_id, type_compte_id, COUNT(*) as compte_count
-                FROM dossier_client.compte
-                GROUP BY client_id, type_compte_id
-            ) compte_stats ON compte_stats.client_id = cp.client_id AND compte_stats.type_compte_id = cp.type_compte_id
-            GROUP BY cp.client_id
-        ) comptes_agg ON comptes_agg.client_id = c.id
-
-        LEFT JOIN (
-            SELECT 
-                dm.dossier_id,
-                json_agg(
-                    json_build_object(
-                        'metadata_id', dm.metadata_id,
-                        'valeur', dm.valeur,
-                        'libelle', m.libelle,
-                        'type_metadata', m.type_metadata
-                    )
-                ) as metadata
-            FROM dossier_client.document_metadata dm
-            LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
-            GROUP BY dm.dossier_id
-        ) metadata_agg ON metadata_agg.dossier_id = d.id
-
-        ORDER BY d.created_at DESC
+                SELECT 
+                    dm.dossier_id,
+                    json_agg(
+                        json_build_object(
+                            'metadata_id', dm.metadata_id,
+                            'valeur', dm.valeur,
+                            'libelle', m.libelle,
+                            'type_metadata', m.type_metadata
+                        )
+                    ) as metadata
+                FROM dossier_client.document_metadata dm
+                LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
+                GROUP BY dm.dossier_id
+            ) metadata_agg ON metadata_agg.dossier_id = d.id
+            GROUP BY d.compte_id
+        ) dossiers_agg ON dossiers_agg.compte_id = cp.id
+        WHERE cp.id IN (SELECT DISTINCT compte_id FROM dossier_client.dossier)
+        ORDER BY cp.numero_compte ASC;
         `;
         const result = await pool.query(query);
         return result.rows;
@@ -347,8 +345,7 @@ class Dossier {
 
     // Rechercher des dossiers par critères
     static async search(criteria) {
-        let query = `
-            SELECT d.*, td.libelle as type_document_libelle,
+        let query = `            SELECT d.*, td.libelle as type_document_libelle,
                    json_agg(
                        json_build_object(
                            'id', dm.id,
@@ -394,16 +391,38 @@ class Dossier {
 
     // Méthode pour obtenir les pièces liées à un type de document
     static async getPiecesByTypeDocument(typeDocumentId) {
+        console.log('typedoc', typeDocumentId);
+
         const query = `
             SELECT 
                 p.id, 
                 p.code_piece, 
                 p.libelle, 
                 p.description, 
-                p.created_at
+                p.created_at,
+                COUNT(dpf.id) AS nb_fichiers_charges,
+                COALESCE(
+                    json_agg(
+                        CASE 
+                            WHEN dpf.id IS NOT NULL THEN 
+                                json_build_object(
+                                    'id', dpf.id,
+                                    'file_name', dpf.file_name,
+                                    'file_path', CONCAT('/upload/', dpf.dossier_id, '/', dpf.file_name),
+                                    'dossier_id', dpf.dossier_id,
+                                    'created_at', dpf.created_at
+                                )
+                            ELSE NULL
+                        END
+                    ) FILTER (WHERE dpf.id IS NOT NULL), 
+                    '[]'
+                ) AS fichiers
             FROM dossier_client.pieces p
             INNER JOIN dossier_client.linked_piece lp ON lp.piece_id = p.id
+            LEFT JOIN dossier_client.dossier_piece_file dpf 
+                ON dpf.piece_id = p.id
             WHERE lp.type_id = $1
+            GROUP BY p.id, p.code_piece, p.libelle, p.description, p.created_at
             ORDER BY p.libelle ASC
         `;
         const values = [typeDocumentId];

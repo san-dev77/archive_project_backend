@@ -20,10 +20,16 @@ exports.login = async (req, res) => {
             });
         }
 
+        res.cookie('auth_token', JSON.stringify(result.data), {
+            httpOnly: true,
+            secure: false, // Toujours false en local
+            sameSite: 'lax', // Plus permissif pour le login
+            maxAge: 24 * 60 * 60 * 1000 // 1 jour
+        });
+
         res.status(200).json({
             success: true,
-            message: 'Connexion réussie',
-            data: result.data
+            message: 'Connexion réussie'
         });
 
     } catch (error) {

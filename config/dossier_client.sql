@@ -13,8 +13,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.structures (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 -- new Table des clients
 CREATE TABLE IF NOT EXISTS dossier_client.clients (
     id SERIAL PRIMARY KEY,
@@ -33,7 +31,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.clients (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 -- new Table des gestionnaires
 CREATE TABLE IF NOT EXISTS dossier_client.gestionnaires (
     id SERIAL PRIMARY KEY,
@@ -48,39 +45,38 @@ CREATE TABLE IF NOT EXISTS dossier_client.gestionnaires (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
-CREATE table if not EXISTS dossier_client.pieces(
-    id SERIAL primary key,
+-- Table des pièces avec indicateur d'expiration
+CREATE TABLE IF NOT EXISTS dossier_client.pieces(
+    id SERIAL PRIMARY KEY,
     code_piece VARCHAR(50) UNIQUE NOT NULL,
     libelle VARCHAR(100) NOT NULL,
     description TEXT,
+    peut_expirer BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
--- New tables for pieces that can expire so create metadata form first
-create table if not exists piece_meta(
-    id SERIAL primary key,
-    nom_meta VARCHAR(100) not null,
-    type_meta VARCHAR(100) not null,
-    piece_id INTEGER REFERENCES dossier_client.pieces(id),
-    description text,
+-- Table simple des métadonnées des pièces avec leurs valeurs
+CREATE TABLE IF NOT EXISTS dossier_client.piece_metadata (
+    id SERIAL PRIMARY KEY,
+    piece_id INTEGER REFERENCES dossier_client.pieces(id) ON DELETE CASCADE,
+    libelle_metadata VARCHAR(100) NOT NULL, -- ex: 'Date d''expiration', 'Lieu de délivrance'
+    type_metadata VARCHAR(50) NOT NULL, -- 'text', 'date', 'number'
+    valeur TEXT, -- La valeur de la métadonnée
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-create table if not EXISTS dossier_client.type_document(
-    id SERIAL primary key,
+-- Table des types de document
+CREATE TABLE IF NOT EXISTS dossier_client.type_document(
+    id SERIAL PRIMARY KEY,
     code_type_document VARCHAR(50) UNIQUE NOT NULL,
     libelle VARCHAR(100) NOT NULL,
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-create table if not EXISTS dossier_client.metadata(
-    id SERIAL primary key,
+-- Table des métadonnées pour les types de document
+CREATE TABLE IF NOT EXISTS dossier_client.metadata(
+    id SERIAL PRIMARY KEY,
     code_metadata VARCHAR(50) UNIQUE NOT NULL,
     libelle VARCHAR(100) NOT NULL,
     type_id INTEGER REFERENCES dossier_client.type_document(id),
@@ -90,18 +86,17 @@ create table if not EXISTS dossier_client.metadata(
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
+-- Table des dossiers
 CREATE TABLE IF NOT EXISTS dossier_client.dossier (
     id SERIAL PRIMARY KEY,
     code_dossier VARCHAR(50) UNIQUE NOT NULL,
-    
-    client_id INTEGER REFERENCES dossier_client.clients(id),
+    compte_id INTEGER REFERENCES dossier_client.compte(id),
     type_id INTEGER REFERENCES dossier_client.type_document(id),
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
+-- Table des métadonnées des dossiers
 CREATE TABLE IF NOT EXISTS dossier_client.document_metadata (
     id SERIAL PRIMARY KEY,
     dossier_id INTEGER REFERENCES dossier_client.dossier(id),
@@ -111,13 +106,15 @@ CREATE TABLE IF NOT EXISTS dossier_client.document_metadata (
     UNIQUE(dossier_id, metadata_id)
 );
 
-create table if not exists dossier_client.linked_piece(
-    id SERIAL primary key,
+-- Table de liaison entre pièces et types de document
+CREATE TABLE IF NOT EXISTS dossier_client.linked_piece(
+    id SERIAL PRIMARY KEY,
     piece_id INTEGER REFERENCES dossier_client.pieces(id),
     type_id INTEGER REFERENCES dossier_client.type_document(id),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
--- Table des gestionnaires
+
+-- Table des gestionnaires (ancienne structure)
 CREATE TABLE IF NOT EXISTS dossier_client.gestionnaire (
     id SERIAL PRIMARY KEY,
     code_gestionnaire VARCHAR(50) UNIQUE NOT NULL,
@@ -131,8 +128,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.gestionnaire (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
--- Table des clients
+-- Table des clients (ancienne structure)
 CREATE TABLE IF NOT EXISTS dossier_client.client (
     id SERIAL PRIMARY KEY,
     code_client VARCHAR(50) UNIQUE NOT NULL,
@@ -169,7 +165,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.compte (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 -- Table de liaison entre un type de compte et type de document
 CREATE TABLE IF NOT EXISTS dossier_client.type_compte_document (
     id SERIAL PRIMARY KEY,
@@ -179,7 +174,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.type_compte_document (
     UNIQUE(type_compte_id, type_document_id)
 );
 
-
+-- Table de liaison entre types de compte et types de client
 CREATE TABLE IF NOT EXISTS dossier_client.client_type_compte (
     id SERIAL PRIMARY KEY,
     type_compte_id INTEGER REFERENCES dossier_client.type_compte(id),
@@ -194,6 +189,14 @@ CREATE TABLE IF NOT EXISTS dossier_client.dossier_piece_file (
     dossier_id INTEGER REFERENCES dossier_client.dossier(id),
     piece_id INTEGER REFERENCES dossier_client.pieces(id),
     file_name VARCHAR(255) NOT NULL,
-   
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Insertion des types de métadonnées courants pour les pièces
+INSERT INTO dossier_client.piece_metadata (nom_metadata, libelle_metadata, type_metadata, valeur, is_required, ordre_affichage) VALUES
+('DATE_DELIVRANCE', 'Date de délivrance', 'date', 'DATE_DELIVRANCE', false, 0),
+('LIEU_DELIVRANCE', 'Lieu de délivrance', 'text', 'LIEU_DELIVRANCE', false, 1),
+('DATE_EXPIRATION', 'Date d''expiration', 'date', 'DATE_EXPIRATION', false, 2),
+('AUTORITE_DELIVRANCE', 'Autorité de délivrance', 'text', 'AUTORITE_DELIVRANCE', false, 3),
+('NUMERO_DOCUMENT', 'Numéro du document', 'text', 'NUMERO_DOCUMENT', false, 4)
+ON CONFLICT (nom_metadata) DO NOTHING;
