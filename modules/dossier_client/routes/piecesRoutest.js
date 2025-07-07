@@ -10,6 +10,13 @@ router.get('/:id', piecesController.findById);
 router.put('/:id', piecesController.update);
 router.delete('/:id', piecesController.delete);
 
+// Routes pour les métadonnées
+router.get('/:pieceId/metadata', piecesController.getPieceMetadataByPieceId);
+router.get('/metadata/:id', piecesController.getPieceMetadataById);
+router.put('/metadata/:id', piecesController.updatePieceMetadata);
+router.delete('/metadata/:id', piecesController.deletePieceMetadata);
+router.get('/:pieceId/metadata/count', piecesController.countPieceMetadataByPieceId);
+
 // Routes pour les liens entre pièces et types de document
 router.post('/links', piecesController.createLink);
 router.get('/links', piecesController.findAllLinks);

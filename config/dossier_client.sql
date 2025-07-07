@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS dossier_client.pieces(
     code_piece VARCHAR(50) UNIQUE NOT NULL,
     libelle VARCHAR(100) NOT NULL,
     description TEXT,
-    peut_expirer BOOLEAN DEFAULT false,
+    expiration BOOLEAN DEFAULT false,
+    is_required BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

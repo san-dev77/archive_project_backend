@@ -3,6 +3,8 @@ const { Pieces, LinkedPiece } = require('../models/pieces');
 // Créer une nouvelle pièce
 exports.create = async (req, res) => {
     try {
+        console.log(req.body);
+
         const piece = await Pieces.create(req.body);
         res.status(201).json(piece);
     } catch (error) {
@@ -84,6 +86,90 @@ exports.createLink = async (req, res) => {
         res.status(500).json({ message: error.message });
     }
 };
+
+
+// Contrôleur : Récupérer toutes les métadonnées d'une pièce
+exports.getPieceMetadataByPieceId = async (req, res) => {
+    try {
+        const { pieceId } = req.params;
+        if (!pieceId) {
+            return res.status(400).json({ message: "L'identifiant de la pièce est requis" });
+        }
+        const metadata = await Pieces.getPieceMetadataByPieceId(pieceId);
+        res.status(200).json(metadata);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Contrôleur : Récupérer une métadonnée par son id
+exports.getPieceMetadataById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!id) {
+            return res.status(400).json({ message: "L'identifiant de la métadonnée est requis" });
+        }
+        const metadata = await Pieces.getPieceMetadataById(id);
+        if (!metadata) {
+            return res.status(404).json({ message: "Métadonnée non trouvée" });
+        }
+        res.status(200).json(metadata);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Contrôleur : Récupérer le nombre de métadonnées liées à une pièce
+
+exports.countPieceMetadataByPieceId = async (req, res) => {
+    try {
+        const { pieceId } = req.params;
+        if (!pieceId) {
+            return res.status(400).json({ message: "L'identifiant de la pièce est requis" });
+        }
+        const count = await Pieces.countPieceMetadataByPieceId(pieceId);
+        res.status(200).json({ count });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+
+// Contrôleur : Mettre à jour une métadonnée
+exports.updatePieceMetadata = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { libelle_metadata, type_metadata, valeur } = req.body;
+        if (!id) {
+            return res.status(400).json({ message: "L'identifiant de la métadonnée est requis" });
+        }
+        const updated = await Pieces.updatePieceMetadata(id, { libelle_metadata, type_metadata, valeur });
+        if (!updated) {
+            return res.status(404).json({ message: "Métadonnée non trouvée" });
+        }
+        res.status(200).json(updated);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Contrôleur : Supprimer une métadonnée
+exports.deletePieceMetadata = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!id) {
+            return res.status(400).json({ message: "L'identifiant de la métadonnée est requis" });
+        }
+        const deleted = await Pieces.deletePieceMetadata(id);
+        if (!deleted) {
+            return res.status(404).json({ message: "Métadonnée non trouvée" });
+        }
+        res.status(200).json({ message: "Métadonnée supprimée avec succès" });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 
 // Récupérer tous les liens
 exports.findAllLinks = async (req, res) => {

@@ -1,18 +1,40 @@
 const pool = require('../../../db');
 
 class Pieces {
-    // Créer une nouvelle pièce
+    // Créer une nouvelle pièce avec gestion des métadonnées si expiration
     static async create(pieceData) {
-        const { code_piece, libelle, description } = pieceData;
+        const { code_piece, libelle, is_required, expiration, description, metadata } = pieceData;
+
+        // Création de la pièce
         const query = `
             INSERT INTO dossier_client.pieces 
-            (code_piece, libelle, description)
-            VALUES ($1, $2, $3)
+            (code_piece, libelle, is_required, expiration, description)
+            VALUES ($1, $2, $3, $4, $5)
             RETURNING *
         `;
-        const values = [code_piece, libelle, description];
+        const values = [code_piece, libelle, is_required, expiration, description];
         const result = await pool.query(query, values);
-        return result.rows[0];
+        const piece = result.rows[0];
+
+        // Si des métadonnées sont fournies, les lier à la pièce nouvellement créée
+        if (piece && Array.isArray(metadata) && metadata.length > 0) {
+            const insertMetaQuery = `
+                INSERT INTO dossier_client.piece_metadata
+                (piece_id, libelle_metadata, type_metadata, valeur)
+                VALUES ($1, $2, $3, $4)
+            `;
+            for (const meta of metadata) {
+                const { libelle_metadata, type_metadata, valeur } = meta;
+                await pool.query(insertMetaQuery, [
+                    piece.id,
+                    libelle_metadata,
+                    type_metadata,
+                    valeur
+                ]);
+            }
+        }
+
+        return piece;
     }
 
     // Récupérer toutes les pièces
@@ -31,16 +53,18 @@ class Pieces {
 
     // Mettre à jour une pièce
     static async update(id, pieceData) {
-        const { code_piece, libelle, description } = pieceData;
+        const { code_piece, libelle, is_required, expiration, description } = pieceData;
         const query = `
             UPDATE dossier_client.pieces 
             SET code_piece = $1,
                 libelle = $2,
-                description = $3
-            WHERE id = $4
+                is_required = $3,
+                expiration = $4,
+                description = $5
+            WHERE id = $6
             RETURNING *
         `;
-        const values = [code_piece, libelle, description, id];
+        const values = [code_piece, libelle, is_required, expiration, description, id];
         const result = await pool.query(query, values);
         return result.rows[0];
     }
@@ -78,6 +102,71 @@ class Pieces {
         const result = await pool.query(query, values);
         return result.rows;
     }
+
+
+
+    // Méthodes pour la table piece_metadata
+
+    // Récupérer toutes les métadonnées d'une pièce, avec le nom de la pièce
+    static async getPieceMetadataByPieceId(piece_id) {
+        const query = `
+            SELECT pm.*, p.libelle AS piece_libelle
+            FROM dossier_client.piece_metadata pm
+            JOIN dossier_client.pieces p ON pm.piece_id = p.id
+            WHERE pm.piece_id = $1
+            ORDER BY pm.created_at DESC
+        `;
+        const result = await pool.query(query, [piece_id]);
+        return result.rows;
+    }
+
+    // Récupérer une métadonnée par son id
+    static async getPieceMetadataById(id) {
+        const query = `
+            SELECT * FROM dossier_client.piece_metadata
+            WHERE id = $1
+        `;
+        const result = await pool.query(query, [id]);
+        return result.rows[0];
+    }
+
+    // Mettre à jour une métadonnée
+    static async updatePieceMetadata(id, { libelle_metadata, type_metadata, valeur }) {
+        const query = `
+            UPDATE dossier_client.piece_metadata
+            SET libelle_metadata = $1,
+                type_metadata = $2,
+                valeur = $3
+            WHERE id = $4
+            RETURNING *
+        `;
+        const values = [libelle_metadata, type_metadata, valeur, id];
+        const result = await pool.query(query, values);
+        return result.rows[0];
+    }
+
+    // Supprimer une métadonnée
+    static async deletePieceMetadata(id) {
+        const query = `
+            DELETE FROM dossier_client.piece_metadata
+            WHERE id = $1
+            RETURNING *
+        `;
+        const result = await pool.query(query, [id]);
+        return result.rows[0];
+    }
+
+
+    // Obtenir le nombre de métadonnées liées à une pièce
+    static async countPieceMetadataByPieceId(piece_id) {
+        const query = `
+            SELECT COUNT(*) AS metadata_count
+            FROM dossier_client.piece_metadata
+            WHERE piece_id = $1
+        `;
+        const result = await pool.query(query, [piece_id]);
+        return parseInt(result.rows[0].metadata_count, 10);
+    }
 }
 
 class LinkedPiece {
@@ -102,6 +191,8 @@ class LinkedPiece {
                 lp.created_at,
                 p.libelle as piece_libelle,
                 p.code_piece,
+                p.is_required,
+                p.expiration,
                 p.description as piece_description,
                 td.libelle as type_libelle,
                 td.code_type_document,
@@ -122,6 +213,8 @@ class LinkedPiece {
                 lp.*,
                 p.libelle as piece_libelle,
                 p.code_piece,
+                p.is_required,
+                p.expiration,
                 p.description as piece_description,
                 td.libelle as type_libelle,
                 td.code_type_document,
