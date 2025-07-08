@@ -1,6 +1,7 @@
 const express = require("express")
 const cors = require('cors')
 const path = require('path')
+const cron = require('node-cron');
 
 const app = express()
 
@@ -10,6 +11,8 @@ const corsOptions = {
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
 }
+
+const { scanFichiersExpirablesEtNotifier } = require('./modules/dossier_client/services/scanPiecesExpirables')
 
 const agenceRoutes = require('./modules/dossier_client/routes/agences_routes');
 const gestionnaireRoutes = require('./modules/dossier_client/routes/gestionnaire_routes');
@@ -48,6 +51,17 @@ app.use('/dossier_client/upload', dossierClientUploadRoutes);
 app.use('/dossier_client/type_client_type_compte', typeCompteClientTypeRoutes);
 app.use('/dossier_client/type_compte_doctype', typeCompteDocTypeRoutes);
 app.use('/dossier_client/dossiers', dossierRoutes);
+
+// Cron job : toutes les 5 secondes (pour test)
+// cron.schedule('*/5 * * * * *', async () => {
+//     console.log('Lancement du scan des fichiers expirables (cron)');
+//     try {
+//         const nb = await scanFichiersExpirablesEtNotifier();
+//         console.log('Nombre de fichiers pouvant expirer :', nb);
+//     } catch (err) {
+//         console.error('Erreur lors du scan automatique :', err);
+//     }
+// });
 
 app.listen(3001, () => {
     console.log("serveur lancé au port 3001");

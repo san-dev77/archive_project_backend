@@ -204,6 +204,28 @@ CREATE TABLE IF NOT EXISTS dossier_client.dossier_piece_file (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Table des notifications
+CREATE TABLE IF NOT EXISTS dossier_client.notification (
+    id SERIAL PRIMARY KEY,
+
+    titre VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+
+    type_destinataire VARCHAR(50),         -- 'GLOBAL', 'UTILISATEUR', 'CLIENT'
+    destinataire_id UUID,                  -- Optionnel : lié à l'utilisateur ou client si nécessaire
+
+    statut VARCHAR(50) DEFAULT 'NON_LU',   -- 'NON_LU', 'LU', 'ARCHIVE'
+    lu_at TIMESTAMP,                       -- Date de lecture
+
+    type_notification VARCHAR(100),        -- 'INFO', 'ALERTE', 'ACTION', etc.
+    reference_type VARCHAR(100),           -- 'DOSSIER', 'PIECE', 'CLIENT', etc.
+    reference_id UUID,                     -- ID lié à la référence si besoin
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
 -- Insertion des types de métadonnées courants pour les pièces
 INSERT INTO dossier_client.piece_metadata (nom_metadata, libelle_metadata, type_metadata, valeur, is_required, ordre_affichage) VALUES
 ('DATE_DELIVRANCE', 'Date de délivrance', 'date', 'DATE_DELIVRANCE', false, 0),
