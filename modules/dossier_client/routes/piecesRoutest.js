@@ -5,6 +5,7 @@ const piecesController = require('../controllers/piecesController');
 // Routes pour les pièces
 router.post('/', piecesController.create);
 router.get('/', piecesController.findAll);
+
 router.get('/search', piecesController.search);
 router.get('/:id', piecesController.findById);
 router.put('/:id', piecesController.update);

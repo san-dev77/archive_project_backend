@@ -60,15 +60,14 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         if (!req.file) {
             return res.json({
                 success: true,
-                message: 'Le fichier existe déjà, aucune action nécessaire'
+                message: 'Le fichier existe déjà, veuillez en changer'
             });
         }
 
-        console.log("routes", req.body);
 
-        const { piece_id, dossier_id, file_name } = req.body;
+        const { piece_id, dossier_id, file_name, expire, metadata } = req.body;
 
-        if (!piece_id || !dossier_id || !file_name) {
+        if (!piece_id || !dossier_id || !file_name || !metadata) {
             return res.status(400).json({
                 success: false,
                 message: 'Données manquantes'
@@ -80,7 +79,9 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             file: req.file,
             piece_id: parseInt(piece_id),
             dossier_id: parseInt(dossier_id),
-            file_name: file_name
+            file_name: file_name,
+            expire: expire,
+            metadata: metadata
         });
 
         res.json(result);
@@ -108,5 +109,9 @@ router.get('/data/:dossierId', function (req, res) {
             });
         });
 });
+
+// Route pour insérer les valeurs de métadonnées d'une pièce pour un fichier donné
+router.post('/meta_value', uploadController.insertMetaValue);
+
 
 module.exports = router;

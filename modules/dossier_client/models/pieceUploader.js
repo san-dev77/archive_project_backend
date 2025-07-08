@@ -14,7 +14,23 @@ const pieceUploaderModel = {
                 p.description as piece_description,
                 CONCAT('/modules/dossier_client/upload/', dpf.file_name) as file_path,
                 d.code_dossier,
-                d.description as dossier_description
+                d.description as dossier_description,
+                CASE 
+                    WHEN dpf.expire = true THEN 'expire'
+                    ELSE ''
+                END as expire_status,
+                (
+                    SELECT json_agg(json_build_object(
+                        'metadata_id', pm.id,
+                        'libelle_metadata', pm.libelle_metadata,
+                        'type_metadata', pm.type_metadata,
+                        'valeur', pmv.valeur
+                    ))
+                    FROM dossier_client.piece_metadata pm
+                    LEFT JOIN dossier_client.piece_meta_value pmv 
+                        ON pmv.metadata_id = pm.id AND pmv.piece_file_id = dpf.id
+                    WHERE pm.piece_id = p.id
+                ) as metadata
             FROM dossier_client.dossier_piece_file dpf
             JOIN dossier_client.pieces p ON p.id = dpf.piece_id
             JOIN dossier_client.dossier d ON d.id = dpf.dossier_id
@@ -78,23 +94,68 @@ const pieceUploaderModel = {
     },
 
     // Uploader un nouveau fichier
-    uploadPieceFile: async (dossier_id, piece_id, file_name) => {
+    // Adapté à la nouvelle structure : le front doit envoyer "expire" (boolean)
+    uploadPieceFile: async (dossier_id, piece_id, file_name, expire, metadata) => {
+        // Création du fichier
         const query = `
             INSERT INTO dossier_client.dossier_piece_file 
-            (dossier_id, piece_id, file_name) 
-            VALUES ($1, $2, $3) 
+            (dossier_id, piece_id, file_name, expire) 
+            VALUES ($1, $2, $3, $4) 
             RETURNING *
         `;
-        const result = await db.query(query, [dossier_id, piece_id, file_name]);
-        return result.rows[0];
+        const result = await db.query(query, [dossier_id, piece_id, file_name, expire]);
+        const file = result.rows[0];
+
+        // Si metadata est fourni, on l'insère dans piece_meta_value
+        if (file && metadata) {
+            let metaArray = metadata;
+            if (typeof metadata === 'string') {
+                try {
+                    metaArray = JSON.parse(metadata);
+                } catch (e) {
+                    metaArray = [];
+                }
+            }
+            if (Array.isArray(metaArray) && metaArray.length > 0) {
+                // On prépare les valeurs pour insertPieceMetaValues
+                // On attend { meta_id, valeur }
+                const metaValues = metaArray.map(meta => ({
+                    metadata_id: meta.meta_id || meta.id, // supporte les deux noms
+                    valeur: meta.valeur
+                }));
+                await pieceUploaderModel.insertPieceMetaValues(file.id, metaValues);
+            }
+        }
+
+        return file;
+    },
+
+    // Insérer les valeurs des métadonnées d'une pièce pour un fichier donné
+    insertPieceMetaValues: async (piece_file_id, metaValues) => {
+        // metaValues: tableau d'objets { metadata_id, valeur }
+        if (!Array.isArray(metaValues) || metaValues.length === 0) return [];
+        const valuesClause = metaValues
+            .map((_, idx) => `($1, $${2 + idx * 2}, $${3 + idx * 2})`)
+            .join(', ');
+        const params = [piece_file_id];
+        metaValues.forEach(meta => {
+            params.push(meta.metadata_id, meta.valeur);
+        });
+        const query = `
+            INSERT INTO dossier_client.piece_meta_value (piece_file_id, metadata_id, valeur)
+            VALUES ${valuesClause}
+            RETURNING *
+        `;
+        const result = await db.query(query, params);
+        return result.rows;
     },
 
     // Mettre à jour un fichier existant
     updatePieceFile: async (id, file_name) => {
         const query = `
             UPDATE dossier_client.dossier_piece_file 
-            SET file_name = $1, original_name = $2 
-            WHERE id = $3 
+            SET file_name = $1
+            WHERE id = $2 
             RETURNING *
         `;
         const result = await db.query(query, [file_name, id]);

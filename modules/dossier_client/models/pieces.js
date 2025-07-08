@@ -20,16 +20,15 @@ class Pieces {
         if (piece && Array.isArray(metadata) && metadata.length > 0) {
             const insertMetaQuery = `
                 INSERT INTO dossier_client.piece_metadata
-                (piece_id, libelle_metadata, type_metadata, valeur)
-                VALUES ($1, $2, $3, $4)
+                (piece_id, libelle_metadata, type_metadata)
+                VALUES ($1, $2, $3)
             `;
             for (const meta of metadata) {
-                const { libelle_metadata, type_metadata, valeur } = meta;
+                const { libelle_metadata, type_metadata } = meta;
                 await pool.query(insertMetaQuery, [
                     piece.id,
                     libelle_metadata,
                     type_metadata,
-                    valeur
                 ]);
             }
         }
@@ -167,6 +166,10 @@ class Pieces {
         const result = await pool.query(query, [piece_id]);
         return parseInt(result.rows[0].metadata_count, 10);
     }
+
+
+
+
 }
 
 class LinkedPiece {

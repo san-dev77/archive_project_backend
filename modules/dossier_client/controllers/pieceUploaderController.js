@@ -4,18 +4,15 @@ const handleUpload = async (data) => {
     console.log(data);
 
     try {
-        const { file, piece_id, dossier_id, file_name } = data;
+        const { file, piece_id, dossier_id, file_name, expire, metadata } = data;
 
-        if (!file || !piece_id || !dossier_id || !file_name) {
-            throw new Error('Données manquantes pour l\'upload');
-        }
-
-        // Créer une nouvelle entrée pour le fichier
+        // Créer une nouvelle entrée pour le fichier avec expire
         const newFile = await pieceUploaderModel.uploadPieceFile(
             dossier_id,
             piece_id,
-            file.filename,
-            file_name
+            file_name,
+            expire, // on passe expire ici
+            metadata
         );
 
         return {
@@ -119,10 +116,30 @@ const deleteFile = async (id) => {
         console.error('Erreur dans deleteFile:', error);
         throw error;
     }
+
+
+}
+    ;
+
+const insertMetaValue = async (req, res) => {
+    try {
+        const { piece_file_id, metaValues } = req.body;
+        if (!piece_file_id || !Array.isArray(metaValues) || metaValues.length === 0) {
+            return res.status(400).json({ success: false, message: 'Paramètres requis manquants.' });
+        }
+        const result = await pieceUploaderModel.insertPieceMetaValues(piece_file_id, metaValues);
+        return res.status(201).json({ success: true, data: result });
+    } catch (error) {
+        console.error('Erreur dans insertMetaValue:', error);
+        return res.status(500).json({ success: false, message: 'Erreur serveur.' });
+    }
 };
+
+
 
 module.exports = {
     handleUpload,
+    insertMetaValue,
     getAllFilesByDossierId,
     getFilesByDossier,
     getFileById,

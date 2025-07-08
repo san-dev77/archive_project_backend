@@ -62,8 +62,17 @@ CREATE TABLE IF NOT EXISTS dossier_client.piece_metadata (
     piece_id INTEGER REFERENCES dossier_client.pieces(id) ON DELETE CASCADE,
     libelle_metadata VARCHAR(100) NOT NULL, -- ex: 'Date d''expiration', 'Lieu de délivrance'
     type_metadata VARCHAR(50) NOT NULL, -- 'text', 'date', 'number'
-    valeur TEXT, -- La valeur de la métadonnée
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Table pour stocker les valeurs des métadonnées des pièces
+CREATE TABLE IF NOT EXISTS dossier_client.piece_meta_value (
+    id SERIAL PRIMARY KEY,
+    piece_file_id INTEGER REFERENCES dossier_client.dossier_piece_file(id) ON DELETE CASCADE,
+    metadata_id INTEGER REFERENCES dossier_client.piece_metadata(id) ON DELETE CASCADE,
+    valeur TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(piece_file_id, metadata_id)
 );
 
 -- Table des types de document
@@ -190,6 +199,8 @@ CREATE TABLE IF NOT EXISTS dossier_client.dossier_piece_file (
     dossier_id INTEGER REFERENCES dossier_client.dossier(id),
     piece_id INTEGER REFERENCES dossier_client.pieces(id),
     file_name VARCHAR(255) NOT NULL,
+    expire BOOLEAN not null,
+    config BOOLEAN DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
