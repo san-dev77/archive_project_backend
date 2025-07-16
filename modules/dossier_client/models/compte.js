@@ -55,7 +55,6 @@ class TypeCompte {
 
     // Récupérer tous les comptes liés à un type de compte
     static async findComptesByTypeId(typeId) {
-        console.log(typeId);
 
         const query = `
             SELECT 
@@ -112,8 +111,37 @@ class TypeCompte {
                 DISTINCT jsonb_build_object(
                     'document_id', td.id,
                     'code_document', td.code_type_document,
-                    'libelle_document', td.libelle
-                )
+                    'libelle_document', td.libelle,
+                    'metadata', (
+                        SELECT json_agg(
+                            jsonb_build_object(
+                                'metadata_id', m.id,
+                                'code_metadata', m.code_metadata,
+                                'libelle', m.libelle,
+                                'type_metadata', m.type_metadata,
+                                'is_required', m.is_required,
+                                'description', m.description
+                            )
+                        )
+                        FROM dossier_client.metadata m
+                        WHERE m.type_id = td.id
+                    ),
+                    'pieces', (
+                        SELECT json_agg(
+                            jsonb_build_object(
+                                'piece_id', p.id,
+                                'code_piece', p.code_piece,
+                                'libelle', p.libelle,
+                                'description', p.description,
+                                'expiration', p.expiration,
+                                'is_required', p.is_required
+                            )
+                        )
+                        FROM dossier_client.linked_piece lp
+                        JOIN dossier_client.pieces p ON lp.piece_id = p.id
+                        WHERE lp.type_id = td.id
+                    )
+                ) 
             ) as documents_requis,
             json_agg(
                 DISTINCT jsonb_build_object(

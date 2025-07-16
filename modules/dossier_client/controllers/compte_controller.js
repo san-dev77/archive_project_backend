@@ -38,7 +38,6 @@ exports.findTypeCompteById = async (req, res) => {
 // Récupérer tous les comptes liés à un type de compte
 exports.findComptesByTypeId = async (req, res) => {
     try {
-        console.log(req.params.id);
 
 
         const comptes = await TypeCompte.findComptesByTypeId(req.params.id);
