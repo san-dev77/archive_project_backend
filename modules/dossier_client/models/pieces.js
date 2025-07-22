@@ -264,4 +264,116 @@ class LinkedPiece {
     }
 }
 
-module.exports = { Pieces, LinkedPiece };
+// Classe pour gérer les pièces expirables et leur suivi de renouvellement
+class ExpiringPieceManager {
+    // Récupérer toutes les pièces expirables avec leurs métadonnées, valeurs et fichiers associés
+    static async getAllExpiringPiecesWithMetaAndFiles() {
+        const query = `
+            SELECT 
+                p.id as piece_id,
+                p.code_piece,
+                p.libelle as piece_libelle,
+                p.expiration,
+                p.is_required,
+                p.description as piece_description,
+                dpf.id as file_id,
+                dpf.file_name,
+                dpf.expire as file_expired,
+                dpf.created_at as file_uploaded_at,
+                pm.id as metadata_id,
+                pm.libelle_metadata,
+                pm.type_metadata,
+                pmv.valeur as metadata_value
+            FROM dossier_client.pieces p
+            LEFT JOIN dossier_client.dossier_piece_file dpf ON dpf.piece_id = p.id
+            LEFT JOIN dossier_client.piece_metadata pm ON pm.piece_id = p.id
+            LEFT JOIN dossier_client.piece_meta_value pmv ON pmv.piece_file_id = dpf.id AND pmv.metadata_id = pm.id
+            WHERE p.expiration = true
+            ORDER BY p.id, dpf.id, pm.id
+        `;
+        const result = await pool.query(query);
+        // Regrouper les résultats par pièce et fichier
+        const pieces = {};
+        for (const row of result.rows) {
+            if (!pieces[row.piece_id]) {
+                pieces[row.piece_id] = {
+                    id: row.piece_id,
+                    code_piece: row.code_piece,
+                    libelle: row.piece_libelle,
+                    expiration: row.expiration,
+                    is_required: row.is_required,
+                    description: row.piece_description,
+                    files: {}
+                };
+            }
+            if (row.file_id) {
+                if (!pieces[row.piece_id].files[row.file_id]) {
+                    pieces[row.piece_id].files[row.file_id] = {
+                        id: row.file_id,
+                        file_name: row.file_name,
+                        expired: row.file_expired,
+                        uploaded_at: row.file_uploaded_at,
+                        metadata: []
+                    };
+                }
+                if (row.metadata_id) {
+                    pieces[row.piece_id].files[row.file_id].metadata.push({
+                        id: row.metadata_id,
+                        libelle: row.libelle_metadata,
+                        type: row.type_metadata,
+                        value: row.metadata_value
+                    });
+                }
+            }
+        }
+        // Convertir en tableau
+        return Object.values(pieces).map(piece => ({
+            ...piece,
+            files: Object.values(piece.files)
+        }));
+    }
+
+    // Récupérer les fichiers à renouveler pour une pièce donnée (expirés)
+    static async getFilesToRenewByPieceId(pieceId) {
+        const query = `
+            SELECT 
+                dpf.*,
+                p.libelle as piece_libelle
+            FROM dossier_client.dossier_piece_file dpf
+            JOIN dossier_client.pieces p ON dpf.piece_id = p.id
+            WHERE dpf.piece_id = $1 AND dpf.expire = true
+            ORDER BY dpf.created_at DESC
+        `;
+        const result = await pool.query(query, [pieceId]);
+        return result.rows;
+    }
+
+    // Ajouter un nouveau fichier pour une pièce (renouvellement)
+    static async addPieceFile({ dossier_id, piece_id, file_name, expire = false, config = false }) {
+        const query = `
+            INSERT INTO dossier_client.dossier_piece_file
+            (dossier_id, piece_id, file_name, expire, config)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING *
+        `;
+        const values = [dossier_id, piece_id, file_name, expire, config];
+        const result = await pool.query(query, values);
+        return result.rows[0];
+    }
+
+    // Mettre à jour l'état d'expiration d'un fichier de pièce
+    static async updateFileExpireStatus(fileId, expire) {
+        const query = `
+            UPDATE dossier_client.dossier_piece_file
+            SET expire = $1
+            WHERE id = $2
+            RETURNING *
+        `;
+        const result = await pool.query(query, [expire, fileId]);
+        return result.rows[0];
+    }
+}
+
+
+
+module.exports = { Pieces, LinkedPiece, ExpiringPieceManager };

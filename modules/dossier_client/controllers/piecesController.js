@@ -1,4 +1,4 @@
-const { Pieces, LinkedPiece } = require('../models/pieces');
+const { Pieces, LinkedPiece, } = require('../models/pieces');
 
 // Créer une nouvelle pièce
 exports.create = async (req, res) => {
@@ -217,3 +217,53 @@ exports.findTypesByPieceId = async (req, res) => {
     }
 };
 
+
+
+// Contrôleurs pour ExpiringPieceManager
+
+const { ExpiringPieceManager } = require('../models/pieces');
+
+// Récupérer toutes les pièces expirables avec leurs métadonnées et fichiers
+exports.getAllExpiringPieces = async (req, res) => {
+    try {
+        const pieces = await ExpiringPieceManager.getAllExpiringPiecesWithMetaAndFiles();
+        res.status(200).json(pieces);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Récupérer les fichiers expirés à renouveler pour une pièce donnée
+exports.getFilesToRenewByPieceId = async (req, res) => {
+    try {
+        const files = await ExpiringPieceManager.getFilesToRenewByPieceId(req.params.pieceId);
+        res.status(200).json(files);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Ajouter un nouveau fichier pour une pièce (renouvellement)
+exports.addPieceFile = async (req, res) => {
+    try {
+        const { dossier_id, piece_id, file_name, expire, config } = req.body;
+        const file = await ExpiringPieceManager.addPieceFile({ dossier_id, piece_id, file_name, expire, config });
+        res.status(201).json(file);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// Mettre à jour l'état d'expiration d'un fichier de pièce
+exports.updateFileExpireStatus = async (req, res) => {
+    try {
+        const { expire } = req.body;
+        const file = await ExpiringPieceManager.updateFileExpireStatus(req.params.fileId, expire);
+        if (!file) {
+            return res.status(404).json({ message: 'Fichier non trouvé' });
+        }
+        res.status(200).json(file);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};

@@ -19,6 +19,7 @@ const gestionnaireRoutes = require('./modules/dossier_client/routes/gestionnaire
 const clientRoutes = require('./modules/dossier_client/routes/client_routes');
 //new client table
 const clientsRoutes = require('./modules/dossier_client/routes/clients_routes');
+const searchRoutes = require('./modules/dossier_client/routes/searchRoutes');
 const compteRoutes = require('./modules/dossier_client/routes/compte_routes');
 const piecesRoutes = require('./modules/dossier_client/routes/piecesRoutest');
 const typeDocumentRoutes = require('./modules/dossier_client/routes/type_documentRoutes');
@@ -42,6 +43,7 @@ app.use('/dossier_client/client', clientRoutes);
 //new client table
 app.use('/dossier_client/clients', clientsRoutes);
 app.use('/dossier_client/login', loginRoute);
+app.use('/dossier_client/search', searchRoutes);
 app.use('/dossier_client/compte', compteRoutes);
 app.use('/dossier_client/pieces', piecesRoutes);
 app.use('/dossier_client/type_document', typeDocumentRoutes);

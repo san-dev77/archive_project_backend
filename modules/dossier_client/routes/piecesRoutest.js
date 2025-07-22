@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const piecesController = require('../controllers/piecesController');
 
+
+
+router.get('/expiring', piecesController.getAllExpiringPieces);
+router.get('/expiring/:pieceId/files', piecesController.getFilesToRenewByPieceId);
 // Routes pour les pièces
 router.post('/', piecesController.create);
 router.get('/', piecesController.findAll);
@@ -24,5 +28,11 @@ router.get('/links', piecesController.findAllLinks);
 router.get('/links/:id', piecesController.findLinkById);
 router.delete('/links/:id', piecesController.deleteLink);
 router.get('/:pieceId/types', piecesController.findTypesByPieceId);
+
+
+// Routes pour ExpiringPieceManager (gestion des pièces expirables)
+
+router.post('/expiring/file', piecesController.addPieceFile);
+router.put('/expiring/file/:fileId/expire', piecesController.updateFileExpireStatus);
 
 module.exports = router;

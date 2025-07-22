@@ -124,36 +124,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.linked_piece(
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Table des gestionnaires (ancienne structure)
-CREATE TABLE IF NOT EXISTS dossier_client.gestionnaire (
-    id SERIAL PRIMARY KEY,
-    code_gestionnaire VARCHAR(50) UNIQUE NOT NULL,
-    nom_complet VARCHAR(255) NOT NULL,
-    sexe VARCHAR(10) NOT NULL,
-    adresse VARCHAR(255) NOT NULL,
-    telephone VARCHAR(20),
-    email VARCHAR(100),
-    fonction VARCHAR(100) NOT NULL,
-    agence_id INTEGER REFERENCES dossier_client.agences(id),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
 
--- Table des clients (ancienne structure)
-CREATE TABLE IF NOT EXISTS dossier_client.client (
-    id SERIAL PRIMARY KEY,
-    code_client VARCHAR(50) UNIQUE NOT NULL,
-    nom_complet_client VARCHAR(255) NOT NULL,
-    date_naissance VARCHAR(255),
-    lieu_naissance VARCHAR(100),
-    sexe VARCHAR(10),
-    adresse VARCHAR(255),
-    telephone VARCHAR(20),
-    email VARCHAR(100),
-    profession VARCHAR(100),
-    type_client VARCHAR(100) not null,
-    code_gestionnaire INTEGER REFERENCES dossier_client.gestionnaire(id),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
 
 -- Table des types de compte
 CREATE TABLE IF NOT EXISTS dossier_client.type_compte (
@@ -182,15 +153,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.type_compte_document (
     type_document_id INTEGER REFERENCES dossier_client.type_document(id),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(type_compte_id, type_document_id)
-);
-
--- Table de liaison entre types de compte et types de client
-CREATE TABLE IF NOT EXISTS dossier_client.client_type_compte (
-    id SERIAL PRIMARY KEY,
-    type_compte_id INTEGER REFERENCES dossier_client.type_compte(id),
-    type_client VARCHAR(100) NOT NULL, -- 'PHYSIQUE' ou 'MORALE'
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(type_compte_id, type_client) -- Évite les doublons
 );
 
 -- Table pour stocker la relation entre dossier, pièce et fichier uploadé
@@ -226,11 +188,11 @@ CREATE TABLE IF NOT EXISTS dossier_client.notification (
 
 
 
--- Insertion des types de métadonnées courants pour les pièces
-INSERT INTO dossier_client.piece_metadata (nom_metadata, libelle_metadata, type_metadata, valeur, is_required, ordre_affichage) VALUES
-('DATE_DELIVRANCE', 'Date de délivrance', 'date', 'DATE_DELIVRANCE', false, 0),
-('LIEU_DELIVRANCE', 'Lieu de délivrance', 'text', 'LIEU_DELIVRANCE', false, 1),
-('DATE_EXPIRATION', 'Date d''expiration', 'date', 'DATE_EXPIRATION', false, 2),
-('AUTORITE_DELIVRANCE', 'Autorité de délivrance', 'text', 'AUTORITE_DELIVRANCE', false, 3),
-('NUMERO_DOCUMENT', 'Numéro du document', 'text', 'NUMERO_DOCUMENT', false, 4)
-ON CONFLICT (nom_metadata) DO NOTHING;
+-- Table de liaison entre types de compte et types de client
+CREATE TABLE IF NOT EXISTS dossier_client.client_type_compte (
+    id SERIAL PRIMARY KEY,
+    type_compte_id INTEGER REFERENCES dossier_client.type_compte(id),
+    type_client VARCHAR(100) NOT NULL, -- 'PHYSIQUE' ou 'MORALE'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(type_compte_id, type_client) -- Évite les doublons
+);
