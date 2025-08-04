@@ -215,4 +215,74 @@ async function getComptesParTypeEtDocuments(clientId) {
     return result.rows;
 }
 
-module.exports = { getClientsByStructureWithDetails, getComptesParTypeEtDocuments, searchClients };
+/**
+ * Récupère pour un client donné :
+ * - ses comptes groupés par type,
+ * - pour chaque compte, les types de dossier (type_document) associés,
+ * - pour chaque dossier, les données du dossier (dossier + document_metadata).
+ * @param {number} clientId
+ * @returns {Promise<Array>}
+ */
+async function getComptesParTypeEtDossiersAvecData(clientId) {
+    const query = `
+        SELECT
+            tc.id AS type_compte_id,
+            tc.code_type,
+            tc.libelle AS type_compte_libelle,
+            json_agg(
+                json_build_object(
+                    'compte_id', co.id,
+                    'numero_compte', co.numero_compte,
+                    'date_ouverture', co.date_ouverture,
+                    'created_at', co.created_at,
+                    'dossiers', dossiers.dossiers
+                )
+            ) AS comptes
+        FROM dossier_client.compte co
+        JOIN dossier_client.type_compte tc ON co.type_compte_id = tc.id
+        LEFT JOIN LATERAL (
+            SELECT
+                json_agg(
+                    json_build_object(
+                        'dossier_id', d.id,
+                        'code_dossier', d.code_dossier,
+                        'type_document_id', td.id,
+                        'code_type_document', td.code_type_document,
+                        'libelle_type_document', td.libelle,
+                        'description', d.description,
+                        'created_at', d.created_at,
+                        'metadatas', (
+                            SELECT COALESCE(json_agg(
+                                json_build_object(
+                                    'metadata_id', dm.metadata_id,
+                                    'code_metadata', m.code_metadata,
+                                    'libelle', m.libelle,
+                                    'valeur', dm.valeur,
+                                    'type_metadata', m.type_metadata
+                                )
+                            ), '[]'::json)
+                            FROM dossier_client.document_metadata dm
+                            JOIN dossier_client.metadata m ON dm.metadata_id = m.id
+                            WHERE dm.dossier_id = d.id
+                        )
+                    )
+                ) AS dossiers
+            FROM dossier_client.dossier d
+            JOIN dossier_client.type_document td ON d.type_id = td.id
+            WHERE d.compte_id = co.id
+        ) dossiers ON TRUE
+        WHERE co.client_id = $1
+        GROUP BY tc.id, tc.code_type, tc.libelle
+        ORDER BY tc.libelle
+    `;
+    const result = await pool.query(query, [clientId]);
+    return result.rows;
+}
+
+
+module.exports = {
+    getClientsByStructureWithDetails,
+    getComptesParTypeEtDocuments,
+    searchClients,
+    getComptesParTypeEtDossiersAvecData
+};

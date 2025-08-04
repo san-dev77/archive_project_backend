@@ -40,4 +40,27 @@ async function searchClientsController(req, res) {
     }
 }
 
-module.exports = { searchClientsByStructure, getComptesParTypeEtDocumentsController, searchClientsController };
+
+const { getComptesParTypeEtDossiersAvecData } = require('../models/search');
+
+/**
+ * Contrôleur pour récupérer, pour un client donné :
+ * - ses comptes groupés par type,
+ * - pour chaque compte, les types de dossier (type_document) associés,
+ * - pour chaque dossier, les données du dossier (dossier + document_metadata).
+ */
+async function getComptesParTypeEtDossiersAvecDataController(req, res) {
+    try {
+        const { clientId } = req.params;
+        if (!clientId) {
+            return res.status(400).json({ error: 'clientId requis' });
+        }
+        const result = await getComptesParTypeEtDossiersAvecData(clientId);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ error: 'Erreur serveur', details: err.message });
+    }
+}
+
+
+module.exports = { searchClientsByStructure, getComptesParTypeEtDocumentsController, searchClientsController, getComptesParTypeEtDossiersAvecDataController };

@@ -75,6 +75,15 @@ CREATE TABLE IF NOT EXISTS dossier_client.piece_meta_value (
     UNIQUE(piece_file_id, metadata_id)
 );
 
+-- Table de liaison entre pièces et types de document
+CREATE TABLE IF NOT EXISTS dossier_client.linked_piece(
+    id SERIAL PRIMARY KEY,
+    piece_id INTEGER REFERENCES dossier_client.pieces(id),
+    type_id INTEGER REFERENCES dossier_client.type_document(id),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
 -- Table des types de document
 CREATE TABLE IF NOT EXISTS dossier_client.type_document(
     id SERIAL PRIMARY KEY,
@@ -100,7 +109,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.metadata(
 CREATE TABLE IF NOT EXISTS dossier_client.dossier (
     id SERIAL PRIMARY KEY,
     code_dossier VARCHAR(50) UNIQUE NOT NULL,
-    compte_id INTEGER REFERENCES dossier_client.compte(id),
+    client_id INTEGER REFERENCES dossier_client.clients(id),
     type_id INTEGER REFERENCES dossier_client.type_document(id),
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -115,15 +124,6 @@ CREATE TABLE IF NOT EXISTS dossier_client.document_metadata (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(dossier_id, metadata_id)
 );
-
--- Table de liaison entre pièces et types de document
-CREATE TABLE IF NOT EXISTS dossier_client.linked_piece(
-    id SERIAL PRIMARY KEY,
-    piece_id INTEGER REFERENCES dossier_client.pieces(id),
-    type_id INTEGER REFERENCES dossier_client.type_document(id),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
 
 
 -- Table des types de compte

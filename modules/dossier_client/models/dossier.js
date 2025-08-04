@@ -19,14 +19,14 @@ class Dossier {
 
             // Insérer le dossier
             console.log(dossierData);
-            const { code_dossier, compte_id, type_id, description } = dossierData;
+            const { code_dossier, client_id, type_id, description } = dossierData;
             const dossierQuery = `
                 INSERT INTO dossier_client.dossier 
-                (code_dossier, compte_id, type_id, description)
+                (code_dossier, client_id, type_id, description)
                 VALUES ($1, $2, $3, $4)
                 RETURNING *
             `;
-            const dossierValues = [code_dossier, compte_id, type_id, description];
+            const dossierValues = [code_dossier, client_id, type_id, description];
             const dossierResult = await client.query(dossierQuery, dossierValues);
             const dossier = dossierResult.rows[0];
 
@@ -75,7 +75,7 @@ class Dossier {
                 GROUP BY 
                     d.id, 
                     d.code_dossier,
-                    d.compte_id,
+                    d.client_id,
                     d.type_id, 
                     d.description, 
                     d.created_at, 
@@ -97,13 +97,8 @@ class Dossier {
     static async findAll() {
         const query = `
            SELECT 
-            cp.id as compte_id,
-            cp.numero_compte,
-            tc.id as type_compte_id,
-            tc.libelle as type_compte_libelle,
-            tc.code_type as type_compte_code,
-
             c.id as client_id,
+            c.code_client,
             c.nom_complet_client,
             c.type_client,
             c.date_naissance,
@@ -130,28 +125,19 @@ class Dossier {
 
             COALESCE(dossiers_agg.dossiers, '[]') as dossiers
 
-        FROM dossier_client.compte cp
-        LEFT JOIN dossier_client.type_compte tc ON cp.type_compte_id = tc.id
-        LEFT JOIN dossier_client.clients c ON cp.client_id = c.id
+        FROM dossier_client.clients c
         LEFT JOIN dossier_client.structures s_c ON c.structure_id = s_c.id
         LEFT JOIN dossier_client.gestionnaires g ON c.gestionnaire_id = g.id
         LEFT JOIN dossier_client.structures s_g ON g.structure_id = s_g.id
         LEFT JOIN (
             SELECT 
-                d.compte_id,
+                d.client_id,
                 json_agg(
                     json_build_object(
                         'type_document', json_build_object(
                             'id', td.id,
                             'libelle', td.libelle,
                             'code_type_document', td.code_type_document
-                        ),
-                        'compte', json_build_object(
-                            'id', cp.id,
-                            'numero_compte', cp.numero_compte,
-                            'type_compte_id', tc.id,
-                            'type_compte_libelle', tc.libelle,
-                            'type_compte_code', tc.code_type
                         ),
                         'dossier_id', d.id,
                         'code_dossier', d.code_dossier,
@@ -162,8 +148,6 @@ class Dossier {
                 ) as dossiers
             FROM dossier_client.dossier d
             LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
-            LEFT JOIN dossier_client.compte cp ON d.compte_id = cp.id
-            LEFT JOIN dossier_client.type_compte tc ON cp.type_compte_id = tc.id
             LEFT JOIN (
                 SELECT 
                     dm.dossier_id,
@@ -179,10 +163,10 @@ class Dossier {
                 LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
                 GROUP BY dm.dossier_id
             ) metadata_agg ON metadata_agg.dossier_id = d.id
-            GROUP BY d.compte_id
-        ) dossiers_agg ON dossiers_agg.compte_id = cp.id
-        WHERE cp.id IN (SELECT DISTINCT compte_id FROM dossier_client.dossier)
-        ORDER BY cp.numero_compte ASC;
+            GROUP BY d.client_id
+        ) dossiers_agg ON dossiers_agg.client_id = c.id
+        WHERE c.id IN (SELECT DISTINCT client_id FROM dossier_client.dossier)
+        ORDER BY c.nom_complet_client ASC;
         `;
         const result = await pool.query(query);
         return result.rows;
@@ -221,8 +205,8 @@ class Dossier {
         LEFT JOIN dossier_client.type_document td ON d.type_id = td.id
         LEFT JOIN dossier_client.document_metadata dm ON d.id = dm.dossier_id
         LEFT JOIN dossier_client.metadata m ON dm.metadata_id = m.id
-        LEFT JOIN dossier_client.client c ON d.client_id = c.id
-        LEFT JOIN dossier_client.gestionnaire g ON c.code_gestionnaire = g.id
+        LEFT JOIN dossier_client.clients c ON d.client_id = c.id
+        LEFT JOIN dossier_client.gestionnaires g ON c.gestionnaire_id = g.id
         LEFT JOIN dossier_client.agences a ON g.agence_id = a.id
         WHERE d.client_id = $1
         GROUP BY 
