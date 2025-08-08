@@ -31,6 +31,20 @@ CREATE TABLE IF NOT EXISTS dossier_client.clients (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+
+-- Table supplémentaire pour les infos spécifiques aux clients moraux
+    CREATE TABLE dossier_client.clients_moraux (
+        id SERIAL PRIMARY KEY,
+        client_id INTEGER UNIQUE REFERENCES dossier_client.clients(id) ON DELETE CASCADE,
+        nom_societe VARCHAR(100),
+        type_societe VARCHAR(100),
+        date_creation_societe DATE,
+        registre_commerce VARCHAR(100),
+        date_rccm DATE,
+        numero_fiscal VARCHAR(100)
+        
+    );
+
 -- new Table des gestionnaires
 CREATE TABLE IF NOT EXISTS dossier_client.gestionnaires (
     id SERIAL PRIMARY KEY,
