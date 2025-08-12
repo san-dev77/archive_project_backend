@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS dossier_client.clients (
         registre_commerce VARCHAR(100),
         date_rccm DATE,
         numero_fiscal VARCHAR(100)
-        
+
     );
 
 -- new Table des gestionnaires
@@ -60,6 +60,16 @@ CREATE TABLE IF NOT EXISTS dossier_client.gestionnaires (
 );
 
 -- Table des pièces avec indicateur d'expiration
+-- Table de liaison pour indiquer qu'une pièce est disponible pour un dossier
+CREATE TABLE IF NOT EXISTS dossier_client.dossier_piece_disponibilite (
+    id SERIAL PRIMARY KEY,
+    dossier_id INTEGER NOT NULL REFERENCES dossier_client.dossier(id) ON DELETE CASCADE,
+    piece_id INTEGER NOT NULL REFERENCES dossier_client.pieces(id) ON DELETE CASCADE,
+    disponible BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(dossier_id, piece_id)
+);
+
 CREATE TABLE IF NOT EXISTS dossier_client.pieces(
     id SERIAL PRIMARY KEY,
     code_piece VARCHAR(50) UNIQUE NOT NULL,
@@ -69,6 +79,9 @@ CREATE TABLE IF NOT EXISTS dossier_client.pieces(
     is_required BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+alter table dossier_client.pieces add column disponible BOOLEAN DEFAULT true;
+alter table dossier_client.pieces add column remarque TEXT;
 
 -- Table simple des métadonnées des pièces avec leurs valeurs
 CREATE TABLE IF NOT EXISTS dossier_client.piece_metadata (

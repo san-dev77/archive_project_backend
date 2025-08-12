@@ -136,15 +136,29 @@ exports.findByDateRange = async (req, res) => {
 
 // Récupérer les pièces liées à un type de document
 exports.getPiecesByTypeDocument = async (req, res) => {
+
     try {
         const { id } = req.params;
+        const { dossier_id } = req.body
         if (!id) {
             return res.status(400).json({ message: 'typeDocumentId manquant' });
         }
-        const pieces = await Dossier.getPiecesByTypeDocument(id);
+        const pieces = await Dossier.getPiecesByTypeDocument(id, dossier_id);
         res.json(pieces);
     } catch (error) {
         console.error('Erreur lors de la récupération des pièces par type de document:', error);
         res.status(500).json({ message: 'Erreur lors de la récupération des pièces par type de document' });
+    }
+};
+
+exports.setPieceDisponible = async (req, res) => {
+    console.log("test", req.body);
+    try {
+        const { dossier_id, piece_id, disponible } = req.body;
+        const piece = await Dossier.setPieceDisponible(dossier_id, piece_id, disponible);
+        res.json(piece);
+    } catch (error) {
+        console.error('Erreur lors de la mise à jour de la disponibilité de la pièce:', error);
+        res.status(500).json({ message: 'Erreur lors de la mise à jour de la disponibilité de la pièce' });
     }
 };

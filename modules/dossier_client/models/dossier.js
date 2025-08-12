@@ -374,8 +374,17 @@ class Dossier {
     }
 
     // Méthode pour obtenir les pièces liées à un type de document
-    static async getPiecesByTypeDocument(typeDocumentId) {
-        console.log('typedoc', typeDocumentId);
+    /**
+     * Récupère les pièces configurées pour un type de document donné,
+     * en ramenant pour chaque pièce :
+     *  - son état de disponibilité pour un dossier donné (via dossier_piece_disponibilite)
+     *  - les fichiers chargés pour cette pièce et ce dossier
+     * 
+     * @param {number} typeDocumentId - l'id du type de document
+     * @param {number} dossierId - l'id du dossier courant
+     * @returns {Promise<Array>} Liste des pièces avec disponibilité et fichiers chargés
+     */
+    static async getPiecesByTypeDocument(typeDocumentId, dossier_id) {
 
         const query = `
             SELECT 
@@ -384,7 +393,12 @@ class Dossier {
                 p.libelle, 
                 p.description, 
                 p.created_at,
+                -- Etat de disponibilité pour ce dossier (true/false, jamais null : si pas de ligne, alors false)
+                COALESCE(dpd.disponible, false) AS disponible,
+                dpd.id as disponibilite_id,
+                -- Nombre de fichiers chargés pour cette pièce et ce dossier
                 COUNT(dpf.id) AS nb_fichiers_charges,
+                -- Liste des fichiers chargés pour cette pièce et ce dossier
                 COALESCE(
                     json_agg(
                         CASE 
@@ -403,15 +417,34 @@ class Dossier {
                 ) AS fichiers
             FROM dossier_client.pieces p
             INNER JOIN dossier_client.linked_piece lp ON lp.piece_id = p.id
+            -- Jointure pour récupérer la disponibilité de la pièce pour ce dossier
+            LEFT JOIN dossier_client.dossier_piece_disponibilite dpd 
+                ON dpd.piece_id = p.id AND dpd.dossier_id = $2
+            -- Jointure pour récupérer les fichiers chargés pour cette pièce et ce dossier
             LEFT JOIN dossier_client.dossier_piece_file dpf 
-                ON dpf.piece_id = p.id
+                ON dpf.piece_id = p.id AND dpf.dossier_id = $2
             WHERE lp.type_id = $1
-            GROUP BY p.id, p.code_piece, p.libelle, p.description, p.created_at
+            GROUP BY p.id, p.code_piece, p.libelle, p.description, p.created_at, dpd.disponible, dpd.id
             ORDER BY p.libelle ASC
         `;
-        const values = [typeDocumentId];
+        const values = [typeDocumentId, dossier_id];
         const result = await pool.query(query, values);
         return result.rows;
+    }
+
+    // methode pour set l'etat d'une piece a dispo ou non avec remarque
+    static async setPieceDisponible(dossier_id, piece_id, disponible) {
+        console.log(dossier_id, piece_id, disponible);
+
+        const query = `
+            insert into dossier_client.dossier_piece_disponibilite (dossier_id, piece_id, disponible)
+            values ($1, $2, $3)
+            on conflict (dossier_id, piece_id) do update
+            set disponible = $3
+        `;
+        const values = [dossier_id, piece_id, disponible];
+        const result = await pool.query(query, values);
+        return result.rows[0];
     }
 }
 
