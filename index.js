@@ -30,6 +30,7 @@ const structureRoute = require('./modules/dossier_client/routes/structure_routes
 const dossierClientUploadRoutes = require('./modules/dossier_client/routes/pieceUploaderRoutes');
 const typeCompteClientTypeRoutes = require('./modules/dossier_client/routes/type_client_typeCompteRoutes');
 const typeCompteDocTypeRoutes = require('./modules/dossier_client/routes/type_compte_doctypeRoutes');
+const statsRoutes = require('./modules/dossier_client/routes/statsRoutes');
 
 app.use(cors(corsOptions))
 app.use(express.json())
@@ -53,6 +54,7 @@ app.use('/dossier_client/upload', dossierClientUploadRoutes);
 app.use('/dossier_client/type_client_type_compte', typeCompteClientTypeRoutes);
 app.use('/dossier_client/type_compte_doctype', typeCompteDocTypeRoutes);
 app.use('/dossier_client/dossiers', dossierRoutes);
+app.use('/dossier_client/stats', statsRoutes);
 
 // Cron job : toutes les 5 secondes (pour test)
 // cron.schedule('*/5 * * * * *', async () => {
