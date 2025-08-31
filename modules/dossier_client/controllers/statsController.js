@@ -225,6 +225,9 @@ class StatsController {
                     case 'performance':
                         stats = await Stats.getPerformanceStats();
                         break;
+                    case 'disponibilite_pieces':
+                        stats = await Stats.getClientPieceDisponibiliteStats();
+                        break;
                     default:
                         return res.status(400).json({
                             success: false,
@@ -286,6 +289,25 @@ class StatsController {
             res.status(500).json({
                 success: false,
                 message: 'Erreur lors de la récupération des statistiques en temps réel',
+                error: error.message
+            });
+        }
+    }
+
+    // Obtenir les statistiques des clients selon la disponibilité de leurs pièces
+    static async getClientPieceDisponibiliteStats(req, res) {
+        try {
+            const disponibiliteStats = await Stats.getClientPieceDisponibiliteStats();
+            res.status(200).json({
+                success: true,
+                message: 'Statistiques de disponibilité des pièces par client récupérées avec succès',
+                data: disponibiliteStats
+            });
+        } catch (error) {
+            console.error('Erreur lors de la récupération des statistiques de disponibilité des pièces:', error);
+            res.status(500).json({
+                success: false,
+                message: 'Erreur lors de la récupération des statistiques de disponibilité des pièces',
                 error: error.message
             });
         }

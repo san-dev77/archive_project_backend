@@ -66,7 +66,7 @@ class Stats {
             const gestionnaireQuery = `
                 SELECT g.nom_complet, COUNT(c.id) as count
                 FROM dossier_client.clients c
-                JOIN dossier_client.gestionnaire g ON c.gestionnaire_id = g.id
+                JOIN dossier_client.gestionnaires g ON c.gestionnaire_id = g.id
                 GROUP BY g.id, g.nom_complet
                 ORDER BY count DESC
             `;
@@ -204,9 +204,9 @@ class Stats {
 
             // Répartition des pièces par disponibilité
             const disponibiliteQuery = `
-                SELECT disponible, COUNT(*) as count
+                SELECT COUNT(*) as count
                 FROM dossier_client.pieces
-                GROUP BY disponible
+                
             `;
             const disponibiliteResult = await pool.query(disponibiliteQuery);
             stats.repartition_disponibilite = disponibiliteResult.rows;
@@ -248,6 +248,237 @@ class Stats {
         }
     }
 
+    // Statistiques des clients selon la disponibilité de leurs pièces
+    static async getClientPieceDisponibiliteStats() {
+        try {
+            const stats = {};
+
+            // Analyse de conformité complète : clients avec TOUTES les pièces disponibles
+            const conformiteCompleteQuery = `
+                WITH pieces_requises AS (
+                    SELECT 
+                        td.id as type_document_id,
+                        td.libelle as type_document,
+                        COUNT(p.id) as total_pieces_requises
+                    FROM dossier_client.type_document td
+                    JOIN dossier_client.linked_piece lp ON td.id = lp.type_id
+                    JOIN dossier_client.pieces p ON lp.piece_id = p.id
+                    WHERE p.is_required = true
+                    GROUP BY td.id, td.libelle
+                ),
+                conformite_client AS (
+                    SELECT 
+                        c.id,
+                        c.code_client,
+                        c.nom_complet_client,
+                        c.type_client,
+                        d.id as dossier_id,
+                        d.code_dossier,
+                        td.libelle as type_document,
+                        pr.total_pieces_requises,
+                        COUNT(CASE WHEN dpd.disponible = true THEN 1 END) as pieces_disponibles,
+                        COUNT(CASE WHEN dpd.disponible = false THEN 1 END) as pieces_manquantes
+                    FROM dossier_client.clients c
+                    JOIN dossier_client.dossier d ON c.id = d.client_id
+                    JOIN dossier_client.type_document td ON d.type_id = td.id
+                    JOIN pieces_requises pr ON td.id = pr.type_document_id
+                    LEFT JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+                    LEFT JOIN dossier_client.pieces p ON dpd.piece_id = p.id AND p.is_required = true
+                    GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, 
+                             d.id, d.code_dossier, td.libelle, pr.total_pieces_requises
+                )
+                SELECT 
+                    id,
+                    code_client,
+                    nom_complet_client,
+                    type_client,
+                    dossier_id,
+                    code_dossier,
+                    type_document,
+                    total_pieces_requises,
+                    pieces_disponibles,
+                    pieces_manquantes,
+                    CASE 
+                        WHEN pieces_disponibles >= total_pieces_requises THEN 'Conformité complète'
+                        WHEN pieces_disponibles > 0 THEN 'Conformité partielle'
+                        ELSE 'Non conforme'
+                    END as statut_conformite,
+                    ROUND((pieces_disponibles * 100.0 / NULLIF(total_pieces_requises, 0)), 2) as pourcentage_conformite
+                FROM conformite_client
+                ORDER BY pourcentage_conformite DESC, pieces_manquantes DESC
+            `;
+            const conformiteCompleteResult = await pool.query(conformiteCompleteQuery);
+            stats.analyse_conformite_complete = conformiteCompleteResult.rows;
+
+            // Résumé par niveau de conformité
+            const resumeConformiteQuery = `
+                WITH pieces_requises AS (
+                    SELECT 
+                        td.id as type_document_id,
+                        COUNT(p.id) as total_pieces_requises
+                    FROM dossier_client.type_document td
+                    JOIN dossier_client.linked_piece lp ON td.id = lp.type_id
+                    JOIN dossier_client.pieces p ON lp.piece_id = p.id
+                    WHERE p.is_required = true
+                    GROUP BY td.id
+                ),
+                conformite_client AS (
+                    SELECT 
+                        c.id,
+                        c.code_client,
+                        c.nom_complet_client,
+                        c.type_client,
+                        d.id as dossier_id,
+                        d.code_dossier,
+                        td.libelle as type_document,
+                        pr.total_pieces_requises,
+                        COUNT(CASE WHEN dpd.disponible = true THEN 1 END) as pieces_disponibles
+                    FROM dossier_client.clients c
+                    JOIN dossier_client.dossier d ON c.id = d.client_id
+                    JOIN dossier_client.type_document td ON d.type_id = td.id
+                    JOIN pieces_requises pr ON td.id = pr.type_document_id
+                    LEFT JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+                    LEFT JOIN dossier_client.pieces p ON dpd.piece_id = p.id AND p.is_required = true
+                    GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, 
+                             d.id, d.code_dossier, td.libelle, pr.total_pieces_requises
+                ),
+                resume_par_niveau AS (
+                    SELECT 
+                        'Conformité complète' as niveau,
+                        COUNT(*) as nombre_clients,
+                        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM conformite_client), 2) as pourcentage,
+                        1 as ordre
+                                    FROM conformite_client
+                WHERE pieces_disponibles >= total_pieces_requises
+                    UNION ALL
+                    SELECT 
+                        'Conformité partielle (75-99%)' as niveau,
+                        COUNT(*) as nombre_clients,
+                        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM conformite_client), 2) as pourcentage,
+                        2 as ordre
+                    FROM conformite_client
+                    WHERE pieces_disponibles >= total_pieces_requises * 0.75 AND pieces_disponibles < total_pieces_requises
+                    UNION ALL
+                    SELECT 
+                        'Conformité partielle (50-74%)' as niveau,
+                        COUNT(*) as nombre_clients,
+                        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM conformite_client), 2) as pourcentage,
+                        3 as ordre
+                    FROM conformite_client
+                    WHERE pieces_disponibles >= total_pieces_requises * 0.5 AND pieces_disponibles < total_pieces_requises * 0.75
+                    UNION ALL
+                    SELECT 
+                        'Conformité partielle (25-49%)' as niveau,
+                        COUNT(*) as nombre_clients,
+                        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM conformite_client), 2) as pourcentage,
+                        4 as ordre
+                    FROM conformite_client
+                    WHERE pieces_disponibles >= total_pieces_requises * 0.25 AND pieces_disponibles < total_pieces_requises * 0.5
+                    UNION ALL
+                    SELECT 
+                        'Conformité partielle (1-24%)' as niveau,
+                        COUNT(*) as nombre_clients,
+                        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM conformite_client), 2) as pourcentage,
+                        5 as ordre
+                    FROM conformite_client
+                    WHERE pieces_disponibles > 0 AND pieces_disponibles < total_pieces_requises * 0.25
+                    UNION ALL
+                    SELECT 
+                        'Non conforme (0%)' as niveau,
+                        COUNT(*) as nombre_clients,
+                        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM conformite_client), 2) as pourcentage,
+                        6 as ordre
+                    FROM conformite_client
+                    WHERE pieces_disponibles = 0
+                )
+                SELECT niveau, nombre_clients, pourcentage
+                FROM resume_par_niveau
+                ORDER BY ordre
+            `;
+            const resumeConformiteResult = await pool.query(resumeConformiteQuery);
+            stats.resume_niveaux_conformite = resumeConformiteResult.rows;
+
+            // Top 10 des clients avec le plus de pièces manquantes (priorité haute)
+            const topClientsPrioriteQuery = `
+                WITH pieces_requises AS (
+                    SELECT 
+                        td.id as type_document_id,
+                        COUNT(p.id) as total_pieces_requises
+                    FROM dossier_client.type_document td
+                    JOIN dossier_client.linked_piece lp ON td.id = lp.type_id
+                    JOIN dossier_client.pieces p ON lp.piece_id = p.id
+                    WHERE p.is_required = true
+                    GROUP BY td.id
+                )
+                SELECT 
+                    c.id,
+                    c.code_client,
+                    c.nom_complet_client,
+                    c.type_client,
+                    d.code_dossier,
+                    td.libelle as type_document,
+                    pr.total_pieces_requises,
+                    COUNT(CASE WHEN dpd.disponible = true THEN 1 END) as pieces_disponibles,
+                    COUNT(CASE WHEN dpd.disponible = false THEN 1 END) as pieces_manquantes,
+                    ROUND(
+                        (COUNT(CASE WHEN dpd.disponible = false THEN 1 END) * 100.0 / 
+                         NULLIF(pr.total_pieces_requises, 0)), 2
+                    ) as pourcentage_manquant
+                FROM dossier_client.clients c
+                JOIN dossier_client.dossier d ON c.id = d.client_id
+                JOIN dossier_client.type_document td ON d.type_id = td.id
+                JOIN pieces_requises pr ON td.id = pr.type_document_id
+                LEFT JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+                LEFT JOIN dossier_client.pieces p ON dpd.piece_id = p.id AND p.is_required = true
+                GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, 
+                         d.code_dossier, td.libelle, pr.total_pieces_requises
+                HAVING COUNT(CASE WHEN dpd.disponible = false THEN 1 END) > 0
+                ORDER BY pieces_manquantes DESC, pourcentage_manquant DESC
+                LIMIT 10
+            `;
+            const topClientsPrioriteResult = await pool.query(topClientsPrioriteQuery);
+            stats.top_clients_priorite = topClientsPrioriteResult.rows;
+
+            // Analyse par type de document
+            const analyseParTypeDocumentQuery = `
+                WITH pieces_requises AS (
+                    SELECT 
+                        td.id as type_document_id,
+                    td.libelle as type_document,
+                    COUNT(p.id) as total_pieces_requises
+                FROM dossier_client.type_document td
+                JOIN dossier_client.linked_piece lp ON td.id = lp.type_id
+                JOIN dossier_client.pieces p ON lp.piece_id = p.id
+                WHERE p.is_required = true
+                GROUP BY td.id, td.libelle
+                )
+                SELECT 
+                    td.libelle as type_document,
+                    pr.total_pieces_requises,
+                    COUNT(DISTINCT d.id) as nombre_dossiers,
+                    COUNT(CASE WHEN dpd.disponible = true THEN 1 END) as total_pieces_disponibles,
+                    COUNT(CASE WHEN dpd.disponible = false THEN 1 END) as total_pieces_manquantes,
+                    ROUND(
+                        (COUNT(CASE WHEN dpd.disponible = true THEN 1 END) * 100.0 / 
+                         NULLIF(pr.total_pieces_requises * COUNT(DISTINCT d.id), 0)), 2
+                    ) as pourcentage_conformite_global
+                FROM dossier_client.type_document td
+                JOIN pieces_requises pr ON td.id = pr.type_document_id
+                LEFT JOIN dossier_client.dossier d ON td.id = d.type_id
+                LEFT JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+                LEFT JOIN dossier_client.pieces p ON dpd.piece_id = p.id AND p.is_required = true
+                GROUP BY td.id, td.libelle, pr.total_pieces_requises
+                ORDER BY pourcentage_conformite_global DESC
+            `;
+            const analyseParTypeDocumentResult = await pool.query(analyseParTypeDocumentQuery);
+            stats.analyse_par_type_document = analyseParTypeDocumentResult.rows;
+
+            return stats;
+        } catch (error) {
+            throw error;
+        }
+    }
+
     // Statistiques des structures
     static async getStructureStats() {
         try {
@@ -269,7 +500,7 @@ class Stats {
                     s.type_structure,
                     COUNT(g.id) as nombre_gestionnaires
                 FROM dossier_client.structures s
-                LEFT JOIN dossier_client.gestionnaire g ON s.id = g.structure_id
+                LEFT JOIN dossier_client.gestionnaires g ON s.id = g.structure_id
                 GROUP BY s.id, s.nom_structure, s.type_structure
                 ORDER BY nombre_gestionnaires DESC
             `;
@@ -290,7 +521,7 @@ class Stats {
             // Répartition par sexe
             const sexeQuery = `
                 SELECT sexe, COUNT(*) as count
-                FROM dossier_client.gestionnaire
+                FROM dossier_client.gestionnaires
                 GROUP BY sexe
             `;
             const sexeResult = await pool.query(sexeQuery);
@@ -302,7 +533,7 @@ class Stats {
                     s.nom_structure,
                     COUNT(g.id) as nombre_gestionnaires
                 FROM dossier_client.structures s
-                LEFT JOIN dossier_client.gestionnaire g ON s.id = g.structure_id
+                LEFT JOIN dossier_client.gestionnaires g ON s.id = g.structure_id
                 GROUP BY s.id, s.nom_structure
                 ORDER BY nombre_gestionnaires DESC
             `;
@@ -315,7 +546,7 @@ class Stats {
                     g.nom_complet,
                     COUNT(c.id) as nombre_clients,
                     COUNT(co.id) as nombre_comptes
-                FROM dossier_client.gestionnaire g
+                FROM dossier_client.gestionnaires g
                 LEFT JOIN dossier_client.clients c ON g.id = c.gestionnaire_id
                 LEFT JOIN dossier_client.compte co ON c.id = co.client_id
                 GROUP BY g.id, g.nom_complet
@@ -428,7 +659,7 @@ class Stats {
                     g.nom_complet,
                     COUNT(c.id) as nombre_clients,
                     COUNT(co.id) as nombre_comptes
-                FROM dossier_client.gestionnaire g
+                FROM dossier_client.gestionnaires g
                 LEFT JOIN dossier_client.clients c ON g.id = c.gestionnaire_id
                 LEFT JOIN dossier_client.compte co ON c.id = co.client_id
                 GROUP BY g.id, g.nom_complet
@@ -447,7 +678,7 @@ class Stats {
                     COUNT(g.id) as nombre_gestionnaires
                 FROM dossier_client.structures s
                 LEFT JOIN dossier_client.clients c ON s.id = c.structure_id
-                LEFT JOIN dossier_client.gestionnaire g ON s.id = g.structure_id
+                LEFT JOIN dossier_client.gestionnaires g ON s.id = g.structure_id
                 GROUP BY s.id, s.nom_structure, s.type_structure
                 ORDER BY nombre_clients DESC
                 LIMIT 5
@@ -460,6 +691,131 @@ class Stats {
             throw error;
         }
     }
+
+    // Statistiques des clients selon la disponibilité de leurs pièces
+    // static async getClientPieceDisponibiliteStats() {
+    //     try {
+    //         const stats = {};
+
+    //         // Clients avec pièces disponibles
+    //         const clientsPiecesDisponiblesQuery = `
+    //             SELECT 
+    //                 c.id,
+    //                 c.code_client,
+    //                 c.nom_complet_client,
+    //                 c.type_client,
+    //                 s.nom_structure,
+    //                 COUNT(dp.piece_id) as nombre_pieces_disponibles
+    //             FROM dossier_client.clients c
+    //             JOIN dossier_client.structures s ON c.structure_id = s.id
+    //             JOIN dossier_client.dossier d ON c.id = d.client_id
+    //             JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+    //             JOIN dossier_client.pieces p ON dpd.piece_id = p.id
+    //             WHERE dpd.disponible = true
+    //             GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, s.nom_structure
+    //             ORDER BY nombre_pieces_disponibles DESC
+    //         `;
+    //         const clientsPiecesDisponiblesResult = await pool.query(clientsPiecesDisponiblesQuery);
+    //         stats.clients_pieces_disponibles = clientsPiecesDisponiblesResult.rows;
+
+    //         // Clients avec pièces non disponibles
+    //         const clientsPiecesNonDisponiblesQuery = `
+    //             SELECT 
+    //                 c.id,
+    //                 c.code_client,
+    //                 c.nom_complet_client,
+    //                 c.type_client,
+    //                 s.nom_structure,
+    //                 COUNT(dp.piece_id) as nombre_pieces_non_disponibles
+    //             FROM dossier_client.clients c
+    //             JOIN dossier_client.structures s ON c.structure_id = s.id
+    //             JOIN dossier_client.dossier d ON c.id = d.client_id
+    //             JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+    //             JOIN dossier_client.pieces p ON dpd.piece_id = p.id
+    //             WHERE dpd.disponible = false
+    //             GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, s.nom_structure
+    //             ORDER BY nombre_pieces_non_disponibles DESC
+    //         `;
+    //         const clientsPiecesNonDisponiblesResult = await pool.query(clientsPiecesNonDisponiblesQuery);
+    //         stats.clients_pieces_non_disponibles = clientsPiecesNonDisponiblesResult.rows;
+
+    //         // Résumé global de la disponibilité des pièces par client
+    //         const resumeDisponibiliteQuery = `
+    //             SELECT 
+    //                 c.id,
+    //                 c.code_client,
+    //                 c.nom_complet_client,
+    //                 c.type_client,
+    //                 s.nom_structure,
+    //                 COUNT(CASE WHEN dpd.disponible = true THEN 1 END) as pieces_disponibles,
+    //                 COUNT(CASE WHEN dpd.disponible = false THEN 1 END) as pieces_non_disponibles,
+    //                 COUNT(dp.piece_id) as total_pieces
+    //             FROM dossier_client.clients c
+    //             JOIN dossier_client.structures s ON c.structure_id = s.id
+    //             JOIN dossier_client.dossier d ON c.id = d.client_id
+    //             JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+    //             JOIN dossier_client.pieces p ON dpd.piece_id = p.id
+    //             GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, s.nom_structure
+    //             ORDER BY total_pieces DESC
+    //         `;
+    //         const resumeDisponibiliteResult = await pool.query(resumeDisponibiliteQuery);
+    //         stats.resume_disponibilite_par_client = resumeDisponibiliteResult.rows;
+
+    //         // Statistiques par structure
+    //         const statsParStructureQuery = `
+    //             SELECT 
+    //                 s.nom_structure,
+    //                 s.type_structure,
+    //                 COUNT(DISTINCT c.id) as nombre_clients,
+    //                 COUNT(CASE WHEN dpd.disponible = true THEN 1 END) as total_pieces_disponibles,
+    //                 COUNT(CASE WHEN dpd.disponible = false THEN 1 END) as total_pieces_non_disponibles,
+    //                 ROUND(
+    //                     (COUNT(CASE WHEN dpd.disponible = true THEN 1 END) * 100.0 / 
+    //                      NULLIF(COUNT(dp.piece_id), 0)), 2
+    //                 ) as pourcentage_disponibilite
+    //             FROM dossier_client.structures s
+    //             JOIN dossier_client.clients c ON s.id = c.structure_id
+    //             JOIN dossier_client.dossier d ON c.id = d.client_id
+    //             JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+    //             JOIN dossier_client.pieces p ON dpd.piece_id = p.id
+    //             GROUP BY s.id, s.nom_structure, s.type_structure
+    //             ORDER BY pourcentage_disponibilite DESC
+    //         `;
+    //         const statsParStructureResult = await pool.query(statsParStructureQuery);
+    //         stats.stats_disponibilite_par_structure = statsParStructureResult.rows;
+
+    //         // Top 10 des clients avec le plus de pièces non disponibles (à traiter en priorité)
+    //         const topClientsPrioriteQuery = `
+    //             SELECT 
+    //                 c.id,
+    //                 c.code_client,
+    //                 c.nom_complet_client,
+    //                 c.type_client,
+    //                 s.nom_structure,
+    //                 COUNT(CASE WHEN dpd.disponible = false THEN 1 END) as pieces_manquantes,
+    //                 COUNT(dp.piece_id) as total_pieces,
+    //                 ROUND(
+    //                     (COUNT(CASE WHEN dpd.disponible = false THEN 1 END) * 100.0 / 
+    //                      NULLIF(COUNT(dp.piece_id), 0)), 2
+    //                 ) as pourcentage_manquant
+    //             FROM dossier_client.clients c
+    //             JOIN dossier_client.structures s ON c.structure_id = s.id
+    //             JOIN dossier_client.dossier d ON c.id = d.client_id
+    //             JOIN dossier_client.dossier_piece_disponibilite dpd ON d.id = dpd.dossier_id
+    //             JOIN dossier_client.pieces p ON dpd.piece_id = p.id
+    //             GROUP BY c.id, c.code_client, c.nom_complet_client, c.type_client, s.nom_structure
+    //             HAVING COUNT(CASE WHEN dpd.disponible = false THEN 1 END) > 0
+    //             ORDER BY pieces_manquantes DESC, pourcentage_manquant DESC
+    //             LIMIT 10
+    //         `;
+    //         const topClientsPrioriteResult = await pool.query(topClientsPrioriteQuery);
+    //         stats.top_clients_priorite = topClientsPrioriteResult.rows;
+
+    //         return stats;
+    //     } catch (error) {
+    //         throw error;
+    //     }
+    // }
 }
 
 module.exports = Stats;

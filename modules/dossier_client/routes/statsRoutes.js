@@ -38,6 +38,9 @@ router.get('/custom', StatsController.getCustomStats);
 // Route pour obtenir des statistiques en temps réel
 router.get('/realtime', StatsController.getRealTimeStats);
 
+// Route pour obtenir les statistiques de disponibilité des pièces par client
+router.get('/disponibilite-pieces', StatsController.getClientPieceDisponibiliteStats);
+
 // Route racine - redirige vers la vue d'ensemble
 router.get('/', (req, res) => {
     res.json({
@@ -54,11 +57,13 @@ router.get('/', (req, res) => {
             'GET /notifications': 'Statistiques des notifications',
             'GET /performance': 'Statistiques de performance',
             'GET /custom': 'Statistiques personnalisées avec filtres',
-            'GET /realtime': 'Statistiques en temps réel'
+            'GET /realtime': 'Statistiques en temps réel',
+            'GET /disponibilite-pieces': 'Statistiques de disponibilité des pièces par client'
         },
         usage: {
             'GET /custom?type=clients': 'Statistiques des clients uniquement',
             'GET /custom?type=comptes&periode=30': 'Statistiques des comptes sur 30 jours',
+            'GET /custom?type=disponibilite_pieces': 'Statistiques de disponibilité des pièces',
             'GET /realtime?hours=48': 'Statistiques en temps réel sur 48 heures'
         }
     });
